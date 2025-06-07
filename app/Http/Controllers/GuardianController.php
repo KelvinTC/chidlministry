@@ -1,0 +1,128 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Filters\GuardianFilter;
+use App\Models\Guardian;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\JsonResponse;
+
+class GuardianController extends Controller
+{
+    /**
+     * @param GuardianFilter $filter
+     * @return JsonResponse
+     */
+    public function index(GuardianFilter $filter)
+    {
+        $list = Guardian::filter($filter, [
+        ])->with(['children'])->paginate(
+            request()->get('size') ? request()->get('size') : 30
+        );
+
+        return api()
+            ->data('list', $list)
+            ->build();
+    }
+
+    /**
+     * @param Request $request
+     * @return JsonResponse
+     */
+    public function store(Request $request)
+    {
+        $request->validate([
+            'first_name' => ['required'],
+            'last_name' => ['required'],
+            'national_id' => ['required', 'unique:guardians,national_id'],
+            'phone' => ['required'],
+            'email' => ['nullable', 'email'],
+        ]);
+
+        $model = Guardian::create([
+            'first_name' => $request->get('first_name'),
+            'last_name' => $request->get('last_name'),
+            'national_id' => $request->get('national_id'),
+            'phone' => $request->get('phone'),
+            'email' => $request->get('email'),
+            'address' => $request->get('address'),
+        ]);
+
+        if ($request->has('children')) {
+            $model->children()->sync($request->get('children'));
+        }
+
+        return api()->data('model', $model)->build('Guardian was created successfully');
+    }
+
+    public function update(Request $request, Guardian $model)
+    {
+        $request->validate([
+            'first_name' => ['required'],
+            'last_name' => ['required'],
+            'national_id' => ['required', 'unique:guardians,national_id,'.$model->id],
+            'phone' => ['required'],
+            'email' => ['nullable', 'email'],
+        ]);
+
+        $model->update([
+            'first_name' => $request->get('first_name'),
+            'last_name' => $request->get('last_name'),
+            'national_id' => $request->get('national_id'),
+            'phone' => $request->get('phone'),
+            'email' => $request->get('email'),
+            'address' => $request->get('address'),
+        ]);
+
+        if ($request->has('children')) {
+            $model->children()->sync($request->get('children'));
+        }
+
+        return api()->data('model', $model)->build('Guardian was updated successfully');
+    }
+
+    public function view(Guardian $model)
+    {
+        $model->load(['children']);
+        return api()->data('model', $model)->build();
+    }
+
+    public function getChildrenByNationalId($nationalId)
+    {
+        // Find guardian with their children
+        $guardian = Guardian::with(['children' => function($query) {
+            $query->with(['class', 'currentAttendance']);
+        }])
+            ->where('national_id', $nationalId)
+            ->first();
+
+        if (!$guardian) {
+            return response()->json([
+                'message' => 'Guardian not found'
+            ], 404);
+        }
+
+        // Format children data
+        $children = $guardian->children->map(function($child) {
+            return [
+                'id' => $child->id,
+                'full_name' => $child->first_name . ' ' . $child->last_name,
+                'age' => $child->date_of_birth->age,
+                'national_id' => $child->national_id,
+                'photo' => $child->photo_url,
+                'class_name' => $child->class->name ?? 'N/A',
+                'current_status' => $child->currentAttendance->status ?? 'absent',
+                'is_present' => ($child->currentAttendance->status ?? null) === 'present'
+            ];
+        });
+
+        return response()->json([
+            'guardian' => [
+                'id' => $guardian->id,
+                'full_name' => $guardian->first_name . ' ' . $guardian->last_name,
+                'phone' => $guardian->phone
+            ],
+            'children' => $children
+        ]);
+    }
+}

@@ -22,8 +22,8 @@
 
 .alert-primary {
   color: #ffffff;
-  background-color: #77246D;
-  border-color: #77246D;
+  background-color: #4e73df;
+  border-color: #4e73df;
 }
 
 
@@ -81,7 +81,7 @@ Loader
   position: relative;
   height: 5rem;
   width: 5rem;
-  color: #77246D;
+  color: #4e73df;
 }
 
 .loader:before, .loader:after {
@@ -214,7 +214,7 @@ Loader
   position: relative;
   height: 5rem;
   width: 5rem;
-  color: #77246D;
+  color: #4e73df;
 }
 
 .loader:before, .loader:after {
@@ -466,8 +466,8 @@ Loader
 }
 
 .select-item:hover {
-  border-left: 4px solid #77246D;
-  border-right: 4px solid #77246D;
+  border-left: 4px solid #4e73df;
+  border-right: 4px solid #4e73df;
   padding: 0;
 }
 
@@ -596,7 +596,7 @@ div.remove-container a{
 }
 
 .open-link-active {
-  background-color: #77246D!important;
+  background-color: #4e73df!important;
   color: #fff!important;
   //-webkit-box-shadow: 0 2px 6px 0 rgb(119 36 109 / 90%);
   //box-shadow: 0 2px 6px 0 rgb(119 36 109 / 90%);
@@ -627,7 +627,7 @@ div.disabled {
   padding-left: 25px;
   padding-top: 25px;
   padding-bottom: 25px;
-  border-left: 2px solid #8c0091;
+  border-left: 2px solid #4e73df;
   text-transform: uppercase;
   font-size: 14px;
   font-weight: 600;
@@ -644,7 +644,7 @@ div.disabled {
   position: absolute;
   top: 29px;
   left: -6px;
-  background-color: #8c0091;
+  background-color: #4e73df;
   width: 11px;
   height: 11px;
   border-radius: 100%; }
@@ -668,7 +668,7 @@ div.disabled {
   left: 10px;
   width: 2px;
   height: 20px;
-  background-color: #8c0091; }
+  background-color: #4e73df; }
 @media (min-width: 576px) {
   .timeline-item + .timeline-item::before {
     left: 120px; } }
@@ -680,7 +680,7 @@ div.disabled {
   flex-shrink: 0;
   padding-left: 25px;
   margin-left: 10px;
-  border-left: 2px solid #8c0091; }
+  border-left: 2px solid #4e73df; }
 @media (min-width: 576px) {
   .timeline-time {
     width: 120px;
@@ -696,7 +696,7 @@ div.disabled {
 .timeline-body {
   flex: 1;
   padding-left: 25px;
-  border-left: 2px solid #8c0091;
+  border-left: 2px solid #4e73df;
   position: relative;
   margin-left: 10px; }
 @media (min-width: 576px) {
@@ -710,7 +710,7 @@ div.disabled {
   background-color: #fff;
   width: 11px;
   height: 11px;
-  border: 3px solid #8c0091;
+  border: 3px solid #4e73df;
   border-radius: 100%; }
 .timeline-body h6 {
   line-height: 1.5; }

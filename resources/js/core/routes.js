@@ -77,6 +77,112 @@ routes = routes.concat([
 
 ]);
 
+
+import ChildIndex from '../components/child/index.vue';
+import ChildOpen from '../components/child/open.vue';
+import ChildCreate from '../components/child/create.vue';
+import ChildView from '../components/child/view.vue';
+import ChildEdit from '../components/child/edit.vue';
+
+
+routes = routes.concat([
+
+    {
+        path : '/child',
+        component: ChildIndex,
+    },
+
+    {
+        path: '/child/:id/create',
+        component: ChildOpen,
+        children: [
+
+            {
+                path: '/child/:id/create',
+                component: ChildCreate
+            },
+
+            {
+                path: '/child/:id/view',
+                component: ChildView,
+            },
+            {
+                path: '/child/:id/edit',
+                component: ChildEdit,
+            },
+
+        ]
+    },
+
+]);
+
+import AttendanceIndex from '../components/attendance/index.vue';
+import AttendanceOpen from '../components/attendance/open.vue';
+import AttendanceView from '../components/attendance/view.vue';
+
+routes = routes.concat([
+
+    {
+        path : '/attendance',
+        component: AttendanceIndex,
+    },
+
+    {
+        path: '/attendance/:id/view',
+        component: AttendanceOpen,
+        children: [
+            {
+                path: '/attendance/:id/view',
+                component: AttendanceView,
+            },
+        ]
+    },
+
+]);
+
+/*************************************************************
+ * Guardians - Add this section to your routes.js
+ *
+ */
+
+import GuardianIndex from '../components/guardian/index.vue';
+import GuardianOpen from '../components/guardian/open.vue';
+import GuardianCreate from '../components/guardian/create.vue';
+import GuardianView from '../components/guardian/view.vue';
+import GuardianEdit from '../components/guardian/edit.vue';
+
+routes = routes.concat([
+
+    {
+        path : '/guardian',
+        component: GuardianIndex,
+    },
+
+    {
+        path: '/guardian/:id/create',
+        component: GuardianOpen,
+        children: [
+
+            {
+                path: '/guardian/:id/create',
+                component: GuardianCreate
+            },
+
+            {
+                path: '/guardian/:id/view',
+                component: GuardianView,
+            },
+            {
+                path: '/guardian/:id/edit',
+                component: GuardianEdit,
+            },
+
+        ]
+    },
+
+]);
+
+
 /*************************************************************
  * System
  *

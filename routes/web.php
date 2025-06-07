@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AuditController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DocumentController;
@@ -161,6 +162,25 @@ Route::middleware('auth')->group(function (){
             });
         });
     });
+
+    /***************************************************************
+     * Attendance Management
+     */
+    Route::prefix('attendance')->group(function () {
+        // Check-in/Check-out endpoints
+        Route::post('/checkin', [AttendanceController::class, 'checkInByGuardian']);
+        Route::post('/checkout', [AttendanceController::class, 'checkOutByGuardian']);
+
+        // View endpoints
+        Route::get('/', [AttendanceController::class, 'index']);
+        Route::get('/today', [AttendanceController::class, 'today']);
+        Route::get('/stats', [AttendanceController::class, 'stats']);
+
+        // Individual record management
+        Route::get('/{attendance}/view', [AttendanceController::class, 'view']);
+        Route::post('/{attendance}/update', [AttendanceController::class, 'update']);
+    });
+
 
 
     Route::get('/home' , function (){
