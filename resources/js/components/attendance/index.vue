@@ -8,7 +8,9 @@ export default {
 </script>
 
 <template>
-    <page-index url="/attendance" prefix="list" name="Attendance">
+
+
+    <page-index url="/attendance" prefix="attendance" name="Attendance">
         <!-- Action Button -->
         <template #actions>
             <router-link to="/attendance/today" class="btn btn-primary ms-2">

@@ -5,7 +5,7 @@
             <!-- Logo -->
             <div class="card-header py-4 text-center border-bottom">
                 <a href="/">
-                    <span><img src="/images/steward-logo.png" alt="logo" height="55"></span>
+                    <span><img src="/images/ufic.png" alt="logo" height="55"></span>
                 </a>
             </div>
 

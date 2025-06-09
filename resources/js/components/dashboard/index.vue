@@ -28,33 +28,40 @@ export default {
                 return;
             }
 
-            try {
-                const response = await axios.get(`/api/v1/guardians/${nationalId}/children`);
-
-                if (type === 'checkin') {
-                    this.checkInChildren = response.data.children.map(child => ({
-                        ...child,
-                        is_present: child.current_status === 'present'
-                    }));
-                    this.showCheckInChildren = true;
-                } else {
-                    // Only show children who are currently present for checkout
-                    this.checkOutChildren = response.data.children
-                        .filter(child => child.current_status === 'present')
-                        .map(child => ({
-                            ...child,
-                            is_present: true
-                        }));
-                    this.showCheckOutChildren = this.checkOutChildren.length > 0;
-                }
-            } catch (error) {
-                this.hideChildrenDropdown(type);
-                if (error.response?.status === 404) {
-                    this.$toast.error("Guardian not found");
-                } else {
-                    this.$toast.error("Error fetching children data");
-                }
+            // Add debounce to prevent rapid API calls
+            if (this.searchTimeout) {
+                clearTimeout(this.searchTimeout);
             }
+
+            this.searchTimeout = setTimeout(async () => {
+                try {
+                    const response = await axios.get(`/api/v1/guardians/${nationalId}/children`);
+
+                    if (type === 'checkin') {
+                        this.checkInChildren = response.data.children.map(child => ({
+                            ...child,
+                            is_present: child.current_status === 'present'
+                        }));
+                        this.showCheckInChildren = true;
+                    } else {
+                        // Only show children who are currently present for checkout
+                        this.checkOutChildren = response.data.children
+                            .filter(child => child.current_status === 'present')
+                            .map(child => ({
+                                ...child,
+                                is_present: true
+                            }));
+                        this.showCheckOutChildren = this.checkOutChildren.length > 0;
+                    }
+                } catch (error) {
+                    this.hideChildrenDropdown(type);
+                    if (error.response?.status === 404) {
+                        this.$toast.error("Guardian not found");
+                    } else {
+                        this.$toast.error("Error fetching children data");
+                    }
+                }
+            }, 500); // 500ms debounce delay
         },
 
         // Handle bulk check-in
@@ -79,14 +86,12 @@ export default {
                 this.resetCheckInForm();
                 await this.refreshData();
             } catch (error) {
-
+                alert('❌ Already checked in');
                 this.$toast.error(error.response?.data?.message || 'Check-in failed');
             } finally {
-                alert('❌ Already checked in');
                 this.isProcessing = false;
             }
         },
-
 
         // Handle bulk check-out
         async handleCheckOut() {
@@ -100,7 +105,6 @@ export default {
                 const response = await axios.post('/api/v1/attendance/checkout', {
                     guardian_national_id: this.checkOutId,
                     child_ids: this.selectedCheckOutChildren.map(c => c.id)
-
                 });
                 alert('✅ Checked out successfully!');
 
@@ -108,7 +112,6 @@ export default {
                 this.resetCheckOutForm();
                 this.refreshData();
             } catch (error) {
-
                 this.$toast.error(error.response?.data?.message || 'Check-out failed');
             } finally {
                 alert('❌ CheckOut failed');
@@ -192,10 +195,13 @@ export default {
     }
 }
 </script>
-<!--<h2 class="text-center my-4 text-primary">UFIC Sunday School Attendance System</h2>-->
 
 <template>
-
+    <div class="text-center my-4">
+        <!-- Add your logo here - replace src with your actual logo path -->
+        <img src="/images/ufic.png" alt="SM System Logo" style="max-height: 80px; margin-bottom: 20px;">
+        <h2 class="text-primary">UFIC Sunday School Attendance  System</h2>
+    </div>
 
     <div>
         <!-- Statistics Cards -->
@@ -272,10 +278,16 @@ export default {
                             </button>
                         </div>
 
-                        <div v-if="showCheckInChildren" class="border rounded p-2 mb-3 bg-light">
+                        <!-- Check-in Children Dropdown -->
+                        <div v-if="showCheckInChildren" class="border rounded p-2 mb-3 bg-light" style="z-index: 1000;">
                             <div class="max-height-300 overflow-auto">
+                                <div v-if="checkInChildren.length === 0" class="text-center py-3 text-muted">
+                                    <i class="mdi mdi-information-outline me-1"></i>
+                                    No children found for this guardian
+                                </div>
                                 <div
                                     v-for="child in checkInChildren"
+                                    v-else
                                     :key="child.id"
                                     class="child-item d-flex align-items-center p-2 rounded mb-1 cursor-pointer"
                                     :class="{ 'bg-primary text-white': isChildSelected(child, 'checkin') }"
@@ -289,19 +301,13 @@ export default {
                                             @click.stop
                                         >
                                     </div>
-<!--                                    <img-->
-<!--                                        :src="child.photo || '/images/default-child.png'"-->
-<!--                                        class="rounded-circle me-2"-->
-<!--                                        width="40"-->
-<!--                                        height="40"-->
-<!--                                    >-->
                                     <div>
                                         <strong>{{ child.full_name }}</strong>
                                         <div class="small">
                                             <span class="me-2">Age: {{ child.age }}</span>
                                             <span :class="`badge ${child.is_present ? 'bg-warning' : 'bg-success'}`">
-                        {{ child.is_present ? 'Present' : 'Available' }}
-                      </span>
+                                                {{ child.is_present ? 'Present' : 'Available' }}
+                                            </span>
                                         </div>
                                     </div>
                                 </div>
@@ -349,7 +355,8 @@ export default {
                             </button>
                         </div>
 
-                        <div v-if="showCheckOutChildren" class="border rounded p-2 mb-3 bg-light">
+                        <!-- Check-out Children Dropdown -->
+                        <div v-if="showCheckOutChildren" class="border rounded p-2 mb-3 bg-light" style="z-index: 1000;">
                             <div v-if="checkOutChildren.length === 0" class="text-center py-3 text-muted">
                                 <i class="mdi mdi-information-outline me-1"></i>
                                 No children currently present
@@ -370,12 +377,6 @@ export default {
                                             @click.stop
                                         >
                                     </div>
-<!--                                    <img-->
-<!--                                        :src="child.photo || '/images/default-child.png'"-->
-<!--                                        class="rounded-circle me-2"-->
-<!--                                        width="40"-->
-<!--                                        height="40"-->
-<!--                                    >-->
                                     <div>
                                         <strong>{{ child.full_name }}</strong>
                                         <div class="small">
@@ -400,147 +401,173 @@ export default {
             </div>
         </div>
 
-        <!-- Attendance Records Table -->
-        <page-index
-            ref="pageIndex"
-            url="/api/v1/attendance"
-            prefix="attendance"
-            name="Attendance Records"
-        >
-            <template #actions>
-                <router-link to="/child/create" class="btn btn-primary">
-                    <i class="mdi mdi-plus me-1"></i> New Child
-                </router-link>
-            </template>
-
-            <template #filters="{ filters }">
-                <div class="row g-2">
-                    <div class="col-md-3">
-                        <select v-model="filters.status" class="form-select">
-                            <option :value="null">All Statuses</option>
-                            <option value="present">Present</option>
-                            <option value="checked_out">Checked Out</option>
-                            <option value="absent">Absent</option>
-                        </select>
+        <!-- Quick Actions -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header bg-info text-white">
+                        <h5 class="mb-0"><i class="mdi mdi-rocket-launch me-2"></i>Quick Actions</h5>
                     </div>
-                    <div class="col-md-3">
-                        <input
-                            type="date"
-                            v-model="filters.date"
-                            class="form-control"
-                            placeholder="Filter by date"
-                        >
-                    </div>
-                    <div class="col-md-6">
-                        <input
-                            type="text"
-                            v-model="filters.search"
-                            class="form-control"
-                            placeholder="Search children or guardians..."
-                        >
+                    <div class="card-body">
+                        <div class="d-flex justify-content-center gap-3">
+                            <router-link to="/child/open/create" class="btn btn-primary btn-lg">
+                                <i class="mdi mdi-baby-face-outline me-2"></i> Add New Child
+                            </router-link>
+                            <router-link to="/guardian/create" class="btn btn-success btn-lg">
+                                <i class="mdi mdi-account-plus me-2"></i> Add New Guardian
+                            </router-link>
+                        </div>
                     </div>
                 </div>
-            </template>
-
-            <template #table-header>
-                <th>Child</th>
-                <th>Guardian</th>
-                <th>Check-in</th>
-                <th>Check-out</th>
-                <th>Status</th>
-                <th>Duration</th>
-                <th>Actions</th>
-            </template>
-
-            <template #table-row="{ row }">
-                <td>
-                    <div class="d-flex align-items-center">
-<!--                        <img-->
-<!--                            :src="row.child?.photo || '/images/default-child.png'"-->
-<!--                            class="rounded-circle me-2"-->
-<!--                            width="40"-->
-<!--                            height="40"-->
-<!--                        >-->
-                        <div>
-                            <strong>{{ row.child?.full_name }}</strong>
-                            <div class="small text-muted">Age: {{ row.child?.age }}</div>
-                        </div>
-                    </div>
-                </td>
-                <td>
-                    <div v-if="row.checked_by">
-                        <strong>{{ row.guardian?.full_name || 'N/A' }}</strong>
-                        <div class="small text-muted">
-                            {{ row.guardian?.phone || '' }}
-                        </div>
-                    </div>
-                    <span v-else class="text-muted">Not recorded</span>
-                </td>
-                <td>
-                    <div v-if="row.check_in">
-                        <strong>{{ $filters.time(row.check_in) }}</strong>
-                        <div class="small text-muted">{{ $filters.date(row.date) }}</div>
-                    </div>
-                    <span v-else class="text-muted">-</span>
-                </td>
-                <td>
-                    <div v-if="row.check_out">
-                        <strong>{{ $filters.time(row.check_out) }}</strong>
-                    </div>
-                    <span v-else class="text-warning">Present</span>
-                </td>
-                <td>
-          <span :class="`badge bg-${getStatusColor(row.status)}`">
-            {{ row.status || 'N/A' }}
-          </span>
-                </td>
-                <td>
-                    {{ formatDuration(row.check_in, row.check_out) }}
-                </td>
-                <td>
-                    <div class="d-flex">
-                        <router-link
-                            :to="`/attendance/${row.id}/view`"
-                            class="btn btn-sm btn-outline-primary me-1"
-                            title="View Details"
-                        >
-                            <i class="mdi mdi-eye"></i>
-                        </router-link>
-                        <router-link
-                            v-if="row.child"
-                            :to="`/child/${row.child.id}/edit`"
-                            class="btn btn-sm btn-outline-secondary"
-                            title="Edit Child"
-                        >
-                            <i class="mdi mdi-pencil"></i>
-                        </router-link>
-                    </div>
-                </td>
-            </template>
-        </page-index>
+            </div>
+        </div>
     </div>
 </template>
-
 <style scoped>
+/* Direct color definitions instead of variables */
 .max-height-300 {
     max-height: 300px;
+    overflow-y: auto;
 }
 
+/* Gold colors */
+.bg-gold { background-color: #FFD700; }
+.bg-gold-light { background-color: #FFE44D; }
+.bg-gold-dark { background-color: #C9B000; }
+.text-gold { color: #FFD700; }
+.border-gold { border-color: #FFD700; }
+
+/* Purple colors */
+.bg-purple { background-color: #6A0DAD; }
+.bg-purple-light { background-color: #9C27B0; }
+.bg-purple-dark { background-color: #4B0082; }
+.text-purple { color: #6A0DAD; }
+.border-purple { border-color: #6A0DAD; }
+
+/* Light backgrounds */
+.bg-light-purple { background-color: rgba(106, 13, 173, 0.1); }
+.bg-light-gold { background-color: rgba(255, 215, 0, 0.1); }
+
+/* Buttons */
+.btn-gold {
+    background-color: #FFD700;
+    color: #000;
+    border-color: #C9B000;
+}
+.btn-gold:hover {
+    background-color: #C9B000;
+    color: #000;
+}
+
+.btn-purple {
+    background-color: #6A0DAD;
+    color: #fff;
+    border-color: #4B0082;
+}
+.btn-purple:hover {
+    background-color: #4B0082;
+    color: #fff;
+}
+
+.btn-outline-gold {
+    color: #C9B000;
+    border-color: #C9B000;
+}
+.btn-outline-gold:hover {
+    background-color: #FFD700;
+    color: #000;
+}
+
+.btn-outline-purple {
+    color: #4B0082;
+    border-color: #4B0082;
+}
+.btn-outline-purple:hover {
+    background-color: #6A0DAD;
+    color: #fff;
+}
+
+/* Cards */
+.stat-card {
+    border: none;
+    border-radius: 10px;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    transition: transform 0.3s ease;
+}
+.stat-card:hover {
+    transform: translateY(-5px);
+}
+
+.operation-card {
+    border: 1px solid rgba(0,0,0,0.1);
+    border-radius: 10px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+}
+
+/* Logo */
+.logo-container {
+    padding: 15px;
+    background: linear-gradient(135deg, #4B0082 0%, #FFD700 100%);
+    border-radius: 50%;
+    display: inline-block;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+}
+.logo-img {
+    height: 80px;
+    width: 80px;
+    object-fit: contain;
+}
+
+.system-title {
+    color: #4B0082;
+    font-weight: 700;
+    text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+    margin-top: 15px;
+}
+
+/* Child items */
 .child-item {
     transition: all 0.2s;
 }
-
 .child-item:hover {
-    background-color: rgba(0,0,0,0.05);
+    transform: translateX(3px);
 }
 
 .cursor-pointer {
     cursor: pointer;
 }
 
-.input-group-text {
-    background-color: #f8f9fa;
+/* Badges */
+.badge.bg-gold {
+    background-color: #FFD700 !important;
+    color: #000 !important;
+}
+.badge.bg-purple-dark {
+    background-color: #4B0082 !important;
+    color: #fff !important;
 }
 
+/* Responsive adjustments */
+@media (max-width: 768px) {
+    .logo-container {
+        padding: 10px;
+    }
+    .logo-img {
+        height: 60px;
+        width: 60px;
+    }
+    .system-title {
+        font-size: 1.5rem;
+    }
+}
 
+/* Input groups */
+.input-group-text.bg-purple-light {
+    background-color: #9C27B0;
+    color: white;
+}
+.input-group-text.bg-gold-light {
+    background-color: #FFE44D;
+    color: #000;
+}
 </style>

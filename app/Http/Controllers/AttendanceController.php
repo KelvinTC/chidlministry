@@ -2,19 +2,44 @@
 
 namespace App\Http\Controllers;
 
+use App\Filters\AttendanceFilter;
+use App\filters\UserFilter;
 use App\Models\Attendance;
 use App\Models\Child;
 use App\Models\Guardian;
+use App\Models\User;
 use Illuminate\Http\Request;
 
 class AttendanceController extends Controller
 {
-    public function index(Request $request)
+//    public function index(Request $request)
+//    {
+//        return Attendance::with(['child', 'child.guardians'])
+//            ->orderBy('date', 'desc')
+//            ->paginate(20);
+//
+//    }
+
+    public function index(AttendanceFilter $filter)
     {
-        return Attendance::with(['child', 'child.guardians'])
-            ->orderBy('date', 'desc')
-            ->paginate(20);
+        $list = Attendance::filter($filter, [
+        ])->paginate(
+            request()->get('size')
+                ? request()->get('size')
+                : 30
+        );
+
+        return api()
+            ->data('attendance' , $list)
+            ->build();
+
+
+      dd($list);
     }
+
+
+
+
 
     public function checkIn(Request $request)
     {

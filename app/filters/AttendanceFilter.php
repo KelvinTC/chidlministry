@@ -53,6 +53,6 @@ class AttendanceFilter extends ModelFilter
 
 //    public function date_range($value)
 //    {
-//        return $this->range($this->builder, "date,{$value}");
+//        return $this->range('date', $value);
 //    }
 }

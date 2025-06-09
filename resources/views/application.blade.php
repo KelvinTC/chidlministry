@@ -158,10 +158,10 @@
                 <div class="logo-topbar">
                     <a href="/" class="logo-light">
                         <span class="logo-lg">
-                            <img src="{{ asset('/images/steward-logo.png') }}" alt="logo">
+                            <img src="{{ asset('/images/ufic.png') }}" alt="logo">
                         </span>
                         <span class="logo-sm">
-                            <img src="{{ asset('/images/steward-logo.png') }}" alt="small logo">
+                            <img src="{{ asset('/images/ufic.png') }}" alt="small logo">
                         </span>
                     </a>
                 </div>
@@ -215,10 +215,10 @@
         <!-- Logo -->
         <a href="/" class="logo logo-light">
             <span class="logo-lg">
-                <img src="{{ asset('/images/steward-logo.png') }}" alt="logo">
+                <img src="{{ asset('/images/ufic.png') }}" alt="logo">
             </span>
             <span class="logo-sm">
-                <img src="{{ asset('/images/steward-logo.png') }}" alt="small logo">
+                <img src="{{ asset('/images/ufic.png') }}" alt="small logo">
             </span>
         </a>
 
