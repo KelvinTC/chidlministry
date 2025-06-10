@@ -24,4 +24,7 @@ Route::prefix('v1')->group(function () {
 //        ->where('nationalId', '[0-9A-Za-z\-]+')
         ->name('guardians.children');
 
+    Route::post('/attendance/checkin-qr', [AttendanceController::class, 'checkInByQrCode']);
+
+
 });

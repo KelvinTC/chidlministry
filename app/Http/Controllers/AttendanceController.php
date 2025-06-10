@@ -192,4 +192,48 @@ class AttendanceController extends Controller
             'data' => $attendances
         ]);
     }
+
+    public function checkInByQrCode(Request $request)
+    {
+        $request->validate([
+            'code' => 'required|string'
+        ]);
+
+        // You can decide what the QR code maps to:
+        // Option A: It’s a guardian national ID
+        // Option B: It’s a child unique code (e.g. from children.qr_code column)
+
+        // Here’s Option A: Assume it’s a Guardian National ID
+        $guardian = Guardian::where('national_id', $request->code)->first();
+
+        if (!$guardian) {
+            return response()->json(['message' => 'Guardian not found.'], 404);
+        }
+
+        // Filter only children who haven’t been checked in today
+        $children = $guardian->children()->whereDoesntHave('attendances', function ($query) {
+            $query->whereDate('date', today());
+        })->get();
+
+        if ($children->isEmpty()) {
+            return response()->json(['message' => 'No children available for check-in'], 400);
+        }
+
+        $attendances = [];
+        foreach ($children as $child) {
+            $attendances[] = Attendance::create([
+                'child_id' => $child->id,
+                'date' => today(),
+                'check_in' => now(),
+                'checked_by' => $guardian->national_id,
+                'status' => 'present'
+            ]);
+        }
+
+        return response()->json([
+            'message' => 'QR check-in successful',
+            'checked_in' => $attendances
+        ]);
+    }
+
 }

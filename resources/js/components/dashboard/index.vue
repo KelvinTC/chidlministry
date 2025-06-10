@@ -194,9 +194,17 @@ export default {
         this.loadStatistics();
     }
 }
+
+
 </script>
 
 <template>
+
+    <div>
+        <qrcode-stream @detect="onScan" @init="onInitError" />
+        <button v-if="scannedCode" @click="submitQr">Check In via QR</button>
+    </div>
+
     <div class="text-center my-4">
         <!-- Add your logo here - replace src with your actual logo path -->
         <img src="/images/ufic.png" alt="SM System Logo" style="max-height: 80px; margin-bottom: 20px;">

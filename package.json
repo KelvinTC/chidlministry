@@ -16,8 +16,10 @@
         "vue": "^3.2.37"
     },
     "dependencies": {
+        "@zxing/browser": "^0.1.5",
         "sweetalert2": "^11.7.10",
         "vite-plugin-require": "^1.1.10",
+        "vue-qrcode-reader": "^5.7.2",
         "vue-router": "^4.2.0"
     }
 }
