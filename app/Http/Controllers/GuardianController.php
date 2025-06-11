@@ -82,6 +82,31 @@ class GuardianController extends Controller
         return api()->data('model', $model)->build('Guardian was updated successfully');
     }
 
+    // In your controller
+    public function generateAllQrCodes()
+    {
+        $guardians = Guardian::all();
+        $zipFileName = 'guardian-qr-codes-' . now()->format('Y-m-d') . '.zip';
+        $zipPath = storage_path(path: 'app/public/' . $zipFileName);
+
+        $zip = new \ZipArchive();
+        if ($zip->open($zipPath, \ZipArchive::CREATE) === TRUE) {
+            foreach ($guardians as $guardian) {
+                $qrCode = QrCode::format('svg')
+                    ->size(200)
+                    ->generate($guardian->qr_code_data);
+
+                $zip->addFromString("guardian-{$guardian->id}.svg", $qrCode);
+            }
+            $zip->close();
+        }
+
+        return response()->json([
+            'count' => $guardians->count(),
+            'zip_url' => asset("storage/$zipFileName")
+        ]);
+    }
+
     public function generateQrCode(Guardian $guardian)
     {
         $qrCodeData = $guardian->national_id;

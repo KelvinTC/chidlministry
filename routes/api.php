@@ -39,4 +39,7 @@ Route::prefix('v1')->group(function () {
 //        ->name('guardians.generate_qr');
     Route::get('/guardians/{guardian}/generate-qr', [GuardianController::class, 'generateQrCode']);
 
+    Route::get('/guardians/generate-all-qr-codes', [GuardianController::class, 'generateAllQrCodes']);
+
+
 });

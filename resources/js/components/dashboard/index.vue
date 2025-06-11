@@ -103,6 +103,28 @@ export default {
                 this.notify(errorMessage, 'error');
             }
         },
+        async generateAllGuardianQrCodes() {
+            if (!confirm('This will generate QR codes for ALL guardians. Continue?')) {
+                return;
+            }
+
+            this.isProcessing = true;
+            try {
+                const response = await axios.get('/api/v1/guardians/generate-all-qr-codes');
+                this.notify(`Successfully generated ${response.data.count} QR codes!`);
+
+                // Optionally download the zip file if your backend returns one
+                if (response.data.zip_url) {
+                    window.open(response.data.zip_url, '_blank');
+                }
+            } catch (error) {
+                this.notify(error.response?.data?.message || 'Failed to generate QR codes for all guardians.', 'error');
+                console.error("Bulk QR Code generation error:", error);
+            } finally {
+                this.isProcessing = false;
+            }
+        },
+
 
         async generateAndDisplayQrCode() {
             if (!this.qrSearchedGuardian?.id) {
@@ -714,7 +736,22 @@ export default {
                             <i class="mdi mdi-printer me-1"></i> Print QR Code
                         </button>
                     </div>
+
+                    <button
+                        class="btn btn-primary w-100 mt-6"
+                        @click="generateAllGuardianQrCodes"
+                        :disabled="isProcessing"
+                    >
+                        <i class="mdi mdi-qrcode-plus me-1"></i>
+                        {{ isProcessing ? 'Processing...' : 'Generate QR Codes for ALL Guardians' }}
+                    </button>
+
+                    <p class="text-muted small mt-2">
+                        This will generate QR codes for all guardians in the system.
+                        May take some time if there are many guardians.
+                    </p>
                 </div>
+
             </div>
         </div>
 
