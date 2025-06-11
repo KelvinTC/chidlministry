@@ -1,10 +1,15 @@
 FROM php:8.2-cli
 
-# Install system dependencies
-RUN apt-get update && apt-get install -y \
-    git unzip curl libpng-dev libjpeg-dev libonig-dev libxml2-dev zip libzip-dev \
-    supervisor \
-    && docker-php-ext-install pdo pdo_mysql zip pcntl gd
+# Install system dependencies (split into two steps)
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+        git unzip curl supervisor \
+        libpng-dev libjpeg-dev libonig-dev libxml2-dev \
+        zip libzip-dev && \
+    rm -rf /var/lib/apt/lists/*
+
+# Install PHP extensions
+RUN docker-php-ext-install pdo pdo_mysql zip pcntl gd
 
 # Install Composer
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
@@ -12,7 +17,7 @@ COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 # Set working directory
 WORKDIR /var/www/html
 
-# Copy app code
+# Copy app source
 COPY . .
 
 # Set proper permissions
@@ -22,11 +27,11 @@ RUN chown -R www-data:www-data /var/www/html \
 # Install PHP dependencies
 RUN composer install --optimize-autoloader --no-dev
 
-# Copy supervisor config
+# Copy supervisord config
 COPY supervisord.conf /etc/supervisor/conf.d/supervisord.conf
 
 # Expose port for Laravel dev server
 EXPOSE 8000
 
-# Start supervisord (will run Laravel app + Horizon together)
+# Start supervisor to run both Laravel and Horizon
 CMD ["/usr/bin/supervisord"]
