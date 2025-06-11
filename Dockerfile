@@ -1,13 +1,10 @@
-# Use the official PHP image with Apache
-FROM php:8.2-apache
+FROM php:8.2-cli
 
 # Install system dependencies
 RUN apt-get update && apt-get install -y \
     git unzip curl libpng-dev libjpeg-dev libonig-dev libxml2-dev zip libzip-dev \
-    && docker-php-ext-install pdo pdo_mysql zip gd
-
-# Enable Apache mod_rewrite
-RUN a2enmod rewrite
+    supervisor \
+    && docker-php-ext-install pdo pdo_mysql zip pcntl gd
 
 # Install Composer
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
@@ -15,7 +12,7 @@ COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 # Set working directory
 WORKDIR /var/www/html
 
-# Copy app files
+# Copy app code
 COPY . .
 
 # Set proper permissions
@@ -25,8 +22,11 @@ RUN chown -R www-data:www-data /var/www/html \
 # Install PHP dependencies
 RUN composer install --optimize-autoloader --no-dev
 
-# Expose port 80
-EXPOSE 80
+# Copy supervisor config
+COPY supervisord.conf /etc/supervisor/conf.d/supervisord.conf
 
-# Start Apache
-CMD ["apache2-foreground"]
+# Expose port for Laravel dev server
+EXPOSE 8000
+
+# Start supervisord (will run Laravel app + Horizon together)
+CMD ["/usr/bin/supervisord"]
