@@ -1,2 +1,0 @@
-[phases.deploy]
-cmds = ["php artisan migrate --force"]
