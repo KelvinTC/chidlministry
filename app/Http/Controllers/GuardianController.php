@@ -6,6 +6,7 @@ use App\Filters\GuardianFilter;
 use App\Models\Guardian;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\JsonResponse;
+use SimpleSoftwareIO\QrCode\Facades\QrCode;
 
 class GuardianController extends Controller
 {
@@ -79,6 +80,26 @@ class GuardianController extends Controller
         }
 
         return api()->data('model', $model)->build('Guardian was updated successfully');
+    }
+
+    public function generateQrCode(Guardian $guardian)
+    {
+        $qrCodeData = $guardian->national_id;
+
+        // Generate QR code as SVG. You can customize size, margin, etc.
+        $svg = QrCode::format('svg')
+            ->size(200) // Adjust size as needed
+            ->margin(2) // Adjust margin as needed
+            ->generate($qrCodeData);
+
+        // Encode the SVG to Base64 for easy embedding in HTML <img> tag on the frontend
+        $base64Svg = base64_encode($svg);
+
+        return response()->json([
+            'message' => 'QR code generated successfully',
+            'qr_code_svg_base64' => $base64Svg,
+            'guardian_national_id' => $guardian->national_id, // Return national ID for confirmation
+        ]);
     }
 
     public function view(Guardian $model)

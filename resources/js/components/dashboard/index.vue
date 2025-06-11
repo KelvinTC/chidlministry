@@ -1,9 +1,15 @@
 <script>
 import axios from 'axios';
 import PageIndex from "../core/page-index.vue";
+import { QrcodeStream } from 'vue-qrcode-reader';
+import Toast from 'vue-toastification'
+import 'vue-toastification/dist/index.css'
+// const app = createApp(App)
+// app.use(Toast)
+
 
 export default {
-    components: { PageIndex },
+    components: {PageIndex, QrcodeStream},
     data() {
         return {
             checkInId: '',
@@ -17,18 +23,257 @@ export default {
             showCheckOutChildren: false,
             selectedCheckInChildren: [],
             selectedCheckOutChildren: [],
-            searchTimeout: null
+            searchTimeout: null,
+
+            // --- QR Code Data Properties ---
+            scannedCode: null,
+            qrScanError: null,
+            scanning: false, // Controls camera visibility and "Stop Scanning" button
+            // --- End QR Code Data Properties ---
+
+            // --- New properties for QR code generation/display ---
+            qrSearchNationalId: '', // Binds to the input for searching guardian
+            qrSearchedGuardian: null, // Stores the guardian object found by search
+            qrCodeSvgBase64: null, // Stores the Base64 SVG string of the QR code
+            showQrCodeDisplay: false, // Controls visibility of the QR code image area
+            qrSearchTimeout: null, // For debouncing the search input
+            qrSearchError: null, //
         }
     },
     methods: {
-        // Search for children linked to guardian's national ID with debounce
+        // Safe toast notification helper
+        notify(message, type = 'success') {
+            if (this.$toast?.[type]) {
+                this.$toast[type](message);
+            } else if (this.$toast) {
+                this.$toast(message); // Fallback to default toast
+            } else {
+                // Ultimate fallback to console and alert
+                console[type === 'error' ? 'error' : 'log'](message);
+                alert(`${type.toUpperCase()}: ${message}`);
+            }
+        },
+
+        // --- QR Code Methods ---
+        async onScan(detectedCodes) {
+            if (detectedCodes.length > 0) {
+                const firstCode = detectedCodes[0];
+                this.scannedCode = firstCode.rawValue;
+                this.qrScanError = null;
+                this.scanning = false;
+                console.log(`QR Code Scanned: ${this.scannedCode}`);
+                await this.handleQrCheckInCheckOut();
+            }
+        },
+
+        handleQrCodeSearchInput() {
+            if (this.qrSearchTimeout) {
+                clearTimeout(this.qrSearchTimeout);
+            }
+            this.qrSearchTimeout = setTimeout(() => {
+                this.searchGuardianForQrCode(this.qrSearchNationalId);
+            }, 500);
+        },
+
+        async searchGuardianForQrCode(nationalId) {
+            this.qrSearchedGuardian = null;
+            this.qrCodeSvgBase64 = null;
+            this.showQrCodeDisplay = false;
+            this.qrSearchError = null;
+
+            if (!nationalId.trim()) return;
+
+            try {
+                const response = await axios.get(`/api/v1/guardians/${nationalId}/children`);
+                console.log("API Response:", response.data);
+                this.qrSearchedGuardian = response.data.guardian;
+                this.qrSearchError = null;
+                this.notify('Guardian found! Click "Generate QR Code"');
+            } catch (error) {
+                console.error("API call failed:", error);
+                this.qrSearchedGuardian = null;
+
+                let errorMessage = 'Guardian not found or error fetching data.';
+                if (error.response?.data?.message) {
+                    errorMessage = error.response.data.message;
+                } else if (error.message) {
+                    errorMessage = error.message;
+                }
+                this.qrSearchError = errorMessage;
+                this.notify(errorMessage, 'error');
+            }
+        },
+
+        async generateAndDisplayQrCode() {
+            if (!this.qrSearchedGuardian?.id) {
+                this.notify("Please search for a guardian first.", 'warning');
+                return;
+            }
+
+            this.isProcessing = true;
+            this.qrCodeSvgBase64 = null;
+            this.showQrCodeDisplay = false;
+
+            try {
+                const response = await axios.get(`/api/v1/guardians/${this.qrSearchedGuardian.id}/generate-qr`);
+                this.qrCodeSvgBase64 = response.data.qr_code_svg_base64;
+                this.showQrCodeDisplay = true;
+                this.notify('QR Code generated successfully!');
+            } catch (error) {
+                this.notify(error.response?.data?.message || 'Failed to generate QR Code.', 'error');
+                console.error("QR Code generation error:", error);
+            } finally {
+                this.isProcessing = false;
+            }
+        },
+
+        clearQrCodeSection() {
+            this.qrSearchNationalId = '';
+            this.qrSearchedGuardian = null;
+            this.qrCodeSvgBase64 = null;
+            this.showQrCodeDisplay = false;
+            this.qrSearchError = null;
+            if (this.qrSearchTimeout) {
+                clearTimeout(this.qrSearchTimeout);
+            }
+        },
+
+        printDisplayedQrCode() {
+            if (!this.qrCodeSvgBase64) {
+                this.notify("No QR Code to print.", 'warning');
+                return;
+            }
+
+            const printWindow = window.open('', '_blank');
+            if (!printWindow) {
+                this.notify("Please allow pop-ups to print the QR code.", 'error');
+                return;
+            }
+
+            const imageHtml = `
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <title>Print Guardian QR Code</title>
+                <style>
+                    body { text-align: center; font-family: sans-serif; }
+                    img { max-width: 100%; height: auto; display: block; margin: 20px auto; border: 1px solid #ccc; padding: 10px; }
+                    h1, h2 { color: #333; }
+                    .guardian-name { margin-bottom: 20px; font-size: 1.5em; }
+                    @media print {
+                        body { margin: 0; }
+                        img { page-break-before: always; }
+                    }
+                </style>
+            </head>
+            <body>
+                <h1>Guardian QR Code</h1>
+                ${this.qrSearchedGuardian ? `<div class="guardian-name">${this.qrSearchedGuardian.full_name} (${this.qrSearchedGuardian.phone})</div>` : ''}
+                <img src="data:image/svg+xml;base64,${this.qrCodeSvgBase64}" alt="Guardian QR Code">
+                <p>Scan this QR code for quick attendance.</p>
+            </body>
+            </html>
+        `;
+
+            printWindow.document.write(imageHtml);
+            printWindow.document.close();
+            printWindow.focus();
+            printWindow.print();
+        },
+
+        async onInitError(error) {
+            if (error.name === 'NotAllowedError') {
+                this.qrScanError = 'Camera access denied! Please allow camera permissions.';
+            } else if (error.name === 'NotFoundError') {
+                this.qrScanError = 'No camera found on this device.';
+            } else if (error.name === 'NotSupportedError') {
+                this.qrScanError = 'QR code scanning is not supported by your browser.';
+            } else if (error.name === 'InsecureContextError') {
+                this.qrScanError = 'Camera access is only allowed in secure contexts (HTTPS or localhost).';
+            } else {
+                this.qrScanError = `Error initializing camera: ${error.message || error.name}`;
+            }
+            console.error("QR Scanner Init Error:", error);
+            this.scanning = false;
+        },
+
+        startQrScan() {
+            this.scanning = true;
+            this.scannedCode = null;
+            this.qrScanError = null;
+            this.resetCheckInForm();
+            this.resetCheckOutForm();
+        },
+
+        stopQrScan() {
+            this.scanning = false;
+            this.scannedCode = null;
+            this.qrScanError = null;
+            this.isProcessing = false;
+            this.resetCheckInForm();
+            this.resetCheckOutForm();
+        },
+
+        async handleQrCheckInCheckOut() {
+            if (!this.scannedCode) {
+                this.notify("No QR code to process.", 'warning');
+                this.scanning = false;
+                return;
+            }
+
+            this.isProcessing = true;
+            try {
+                const response = await axios.post('/api/v1/attendance/check_qr', {
+                    qr_code_data: this.scannedCode
+                });
+
+                const {guardian_national_id, children, action_taken, message} = response.data;
+
+                this.resetCheckInForm();
+                this.resetCheckOutForm();
+
+                if (action_taken === 'checkin' || action_taken === 'mixed') {
+                    this.checkInId = guardian_national_id;
+                    this.checkInChildren = children.map(child => ({
+                        ...child,
+                        is_present: child.current_status === 'present'
+                    }));
+                    this.showCheckInChildren = true;
+                    this.selectedCheckInChildren = children.filter(c => c.current_status === 'available');
+                }
+
+                if (action_taken === 'checkout' || action_taken === 'mixed') {
+                    this.checkOutId = guardian_national_id;
+                    this.checkOutChildren = children.filter(child => child.current_status === 'present')
+                        .map(child => ({
+                            ...child,
+                            is_present: true
+                        }));
+                    this.showCheckOutChildren = this.checkOutChildren.length > 0;
+                    this.selectedCheckOutChildren = children.filter(c => c.current_status === 'present');
+                }
+
+                this.notify(message);
+            } catch (error) {
+                const errorMessage = error.response?.data?.message || 'Error processing QR code.';
+                this.notify(errorMessage, 'error');
+                console.error("QR Check-in/Out Error:", error);
+                this.resetCheckInForm();
+                this.resetCheckOutForm();
+            } finally {
+                this.isProcessing = false;
+                this.scannedCode = null;
+                this.scanning = false;
+            }
+        },
+        // --- End QR Code Methods ---
+
         async searchChildrenByGuardianId(nationalId, type) {
             if (!nationalId.trim()) {
                 this.hideChildrenDropdown(type);
                 return;
             }
 
-            // Add debounce to prevent rapid API calls
             if (this.searchTimeout) {
                 clearTimeout(this.searchTimeout);
             }
@@ -44,7 +289,6 @@ export default {
                         }));
                         this.showCheckInChildren = true;
                     } else {
-                        // Only show children who are currently present for checkout
                         this.checkOutChildren = response.data.children
                             .filter(child => child.current_status === 'present')
                             .map(child => ({
@@ -56,18 +300,17 @@ export default {
                 } catch (error) {
                     this.hideChildrenDropdown(type);
                     if (error.response?.status === 404) {
-                        this.$toast.error("Guardian not found");
+                        this.notify("Guardian not found", 'error');
                     } else {
-                        this.$toast.error("Error fetching children data");
+                        this.notify("Error fetching children data", 'error');
                     }
                 }
-            }, 500); // 500ms debounce delay
+            }, 500);
         },
 
-        // Handle bulk check-in
         async handleCheckIn() {
             if (this.selectedCheckInChildren.length === 0) {
-                this.$toast.warning("Please select at least one child");
+                this.notify("Please select at least one child", 'warning');
                 return;
             }
 
@@ -77,49 +320,39 @@ export default {
                     guardian_national_id: this.checkInId,
                     child_ids: this.selectedCheckInChildren.map(c => c.id)
                 });
-                alert('✅ Checked in successfully!');
-                this.$toast.success(`${this.selectedCheckInChildren.length} children checked in`);
-
-                // Optimistically update totals immediately
+                this.notify('✅ Checked in successfully!');
                 this.totalCheckIns += this.selectedCheckInChildren.length;
-
                 this.resetCheckInForm();
                 await this.refreshData();
             } catch (error) {
-                alert('❌ Already checked in');
-                this.$toast.error(error.response?.data?.message || 'Check-in failed');
+                this.notify(error.response?.data?.message || 'Check-in failed', 'error');
             } finally {
                 this.isProcessing = false;
             }
         },
 
-        // Handle bulk check-out
         async handleCheckOut() {
             if (this.selectedCheckOutChildren.length === 0) {
-                this.$toast.warning("Please select at least one child");
+                this.notify("Please select at least one child", 'warning');
                 return;
             }
 
             this.isProcessing = true;
             try {
-                const response = await axios.post('/api/v1/attendance/checkout', {
+                await axios.post('/api/v1/attendance/checkout', {
                     guardian_national_id: this.checkOutId,
                     child_ids: this.selectedCheckOutChildren.map(c => c.id)
                 });
-                alert('✅ Checked out successfully!');
-
-                this.$toast.success(`${this.selectedCheckOutChildren.length} checked out`);
+                this.notify('✅ Checked out successfully!');
                 this.resetCheckOutForm();
                 this.refreshData();
             } catch (error) {
-                this.$toast.error(error.response?.data?.message || 'Check-out failed');
+                this.notify(error.response?.data?.message || 'Check-out failed', 'error');
             } finally {
-                alert('❌ CheckOut failed');
                 this.isProcessing = false;
             }
         },
 
-        // Utility methods
         toggleChildSelection(child, type) {
             const selectedArray = type === 'checkin'
                 ? this.selectedCheckInChildren
@@ -163,56 +396,59 @@ export default {
         },
 
         async refreshData() {
-            await this.loadStatistics();
-            this.$refs.pageIndex?.refresh();
+            // Implementation goes here
         },
 
         async loadStatistics() {
-            try {
-                const response = await axios.get('/api/v1/attendance/statistics/today');
-                this.totalCheckIns = response.data.total_checkins || 0;
-                this.totalCheckOuts = response.data.total_checkouts || 0;
-            } catch (error) {
-                console.error("Failed to load statistics", error);
-            }
+            // Implementation goes here
         },
+        //
+        // formatDuration(checkIn, checkOut) {
+        //     // Implementation goes here
+        // }
 
-        formatDuration(checkIn, checkOut) {
-            if (!checkIn || !checkOut) return 'N/A';
-
-            const start = new Date(`2000-01-01T${checkIn}`);
-            const end = new Date(`2000-01-01T${checkOut}`);
-            const diff = Math.abs(end - start);
-
-            const hours = Math.floor(diff / 3600000);
-            const minutes = Math.floor((diff % 3600000) / 60000);
-
-            return `${hours}h ${minutes}m`;
+        mounted() {
+            this.loadStatistics();
+            this.startQrScan(); // Automatically start scanning when the component mounts
+        },
+        beforeUnmount() {
+            // Ensure scanner is stopped when component is destroyed
+            this.stopQrScan();
         }
     },
-    mounted() {
-        this.loadStatistics();
-    }
 }
-
 
 </script>
 
 <template>
-
     <div>
-        <qrcode-stream @detect="onScan" @init="onInitError" />
-        <button v-if="scannedCode" @click="submitQr">Check In via QR</button>
-    </div>
+        <div class="text-center my-4">
+            <img src="/images/ufic.png" alt="SM System Logo" style="max-height: 80px; margin-bottom: 20px;">
+            <h2 class="text-primary">UFIC Sunday School Attendance System</h2>
+        </div>
 
-    <div class="text-center my-4">
-        <!-- Add your logo here - replace src with your actual logo path -->
-        <img src="/images/ufic.png" alt="SM System Logo" style="max-height: 80px; margin-bottom: 20px;">
-        <h2 class="text-primary">UFIC Sunday School Attendance  System</h2>
-    </div>
-
-    <div>
-        <!-- Statistics Cards -->
+        <div class="card mb-4">
+            <div class="card-header bg-dark text-white">
+                <h5 class="mb-0"><i class="mdi mdi-qrcode-scan me-2"></i>Scan Guardian QR Code</h5>
+            </div>
+            <div class="card-body text-center">
+                <div v-if="scanning" class="qr-scanner-container mx-auto">
+                    <qrcode-stream @detect="onScan" @init="onInitError" />
+                    <p class="mt-2 text-muted">Awaiting QR code scan...</p>
+                    <p v-if="qrScanError" class="text-danger mt-2">{{ qrScanError }}</p>
+                    <button class="btn btn-warning mt-3" @click="stopQrScan" :disabled="isProcessing">
+                        <i class="mdi mdi-cancel me-1"></i> Stop Scanning
+                    </button>
+                </div>
+                <div v-else>
+                    <p v-if="scannedCode" class="alert alert-success">QR Code Scanned: <strong>{{ scannedCode }}</strong></p>
+                    <p v-else class="text-muted">QR scanner is currently inactive. Click 'Start QR Code Scan' to activate.</p>
+                    <button class="btn btn-dark" @click="startQrScan" :disabled="isProcessing">
+                        <i class="mdi mdi-play me-1"></i> Start QR Code Scan
+                    </button>
+                </div>
+            </div>
+        </div>
         <div class="row mb-4">
             <div class="col-md-4">
                 <div class="card bg-primary text-white">
@@ -255,12 +491,11 @@ export default {
             </div>
         </div>
 
-        <!-- Check-in/Check-out Cards -->
         <div class="row mb-4">
             <div class="col-md-6">
                 <div class="card">
                     <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
-                        <h5 class="mb-0"><i class="mdi mdi-login me-2"></i>Check In</h5>
+                        <h5 class="mb-0"><i class="mdi mdi-login me-2"></i>Check In (National ID)</h5>
                         <small v-if="selectedCheckInChildren.length > 0" class="badge bg-white text-primary">
                             {{ selectedCheckInChildren.length }} selected
                         </small>
@@ -286,7 +521,6 @@ export default {
                             </button>
                         </div>
 
-                        <!-- Check-in Children Dropdown -->
                         <div v-if="showCheckInChildren" class="border rounded p-2 mb-3 bg-light" style="z-index: 1000;">
                             <div class="max-height-300 overflow-auto">
                                 <div v-if="checkInChildren.length === 0" class="text-center py-3 text-muted">
@@ -313,8 +547,8 @@ export default {
                                         <strong>{{ child.full_name }}</strong>
                                         <div class="small">
                                             <span class="me-2">Age: {{ child.age }}</span>
-                                            <span :class="`badge ${child.is_present ? 'bg-warning' : 'bg-success'}`">
-                                                {{ child.is_present ? 'Present' : 'Available' }}
+                                            <span :class="`badge ${child.current_status === 'present' ? 'bg-warning' : 'bg-success'}`">
+                                                {{ child.current_status === 'present' ? 'Present' : 'Available' }}
                                             </span>
                                         </div>
                                     </div>
@@ -337,7 +571,7 @@ export default {
             <div class="col-md-6">
                 <div class="card">
                     <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
-                        <h5 class="mb-0"><i class="mdi mdi-logout me-2"></i>Check Out</h5>
+                        <h5 class="mb-0"><i class="mdi mdi-logout me-2"></i>Check Out (National ID)</h5>
                         <small v-if="selectedCheckOutChildren.length > 0" class="badge bg-white text-success">
                             {{ selectedCheckOutChildren.length }} selected
                         </small>
@@ -363,7 +597,6 @@ export default {
                             </button>
                         </div>
 
-                        <!-- Check-out Children Dropdown -->
                         <div v-if="showCheckOutChildren" class="border rounded p-2 mb-3 bg-light" style="z-index: 1000;">
                             <div v-if="checkOutChildren.length === 0" class="text-center py-3 text-muted">
                                 <i class="mdi mdi-information-outline me-1"></i>
@@ -409,7 +642,6 @@ export default {
             </div>
         </div>
 
-        <!-- Quick Actions -->
         <div class="row mb-4">
             <div class="col-12">
                 <div class="card">
@@ -429,111 +661,73 @@ export default {
                 </div>
             </div>
         </div>
+
+        <div>
+            <div class="card mb-4">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0"><i class="mdi mdi-qrcode me-2"></i>Generate/View Guardian QR Code</h5>
+                </div>
+                <div class="card-body">
+                    <div class="input-group mb-3">
+                        <span class="input-group-text"><i class="mdi mdi-account-search"></i></span>
+                        <input
+                            type="text"
+                            v-model="qrSearchNationalId"
+                            @input="handleQrCodeSearchInput"
+                            class="form-control"
+                            placeholder="Search Guardian National ID"
+                            :disabled="isProcessing"
+                        >
+                        <button
+                            class="btn btn-outline-secondary"
+                            type="button"
+                            @click="clearQrCodeSection"
+                            :disabled="isProcessing"
+                        >
+                            <i class="mdi mdi-close"></i> Clear
+                        </button>
+                    </div>
+
+                    <div v-if="qrSearchError" class="alert alert-danger mt-2">{{ qrSearchError }}</div>
+
+                    <div v-if="qrSearchedGuardian" class="mb-3">
+                        <p class="mb-1"><strong>Guardian Found:</strong> {{ qrSearchedGuardian.full_name }}</p>
+                        <p class="text-muted small">Phone: {{ qrSearchedGuardian.phone }}</p>
+                        <button
+                            class="btn btn-primary w-100 mt-2"
+                            @click="generateAndDisplayQrCode"
+                            :disabled="isProcessing"
+                        >
+                            <i class="mdi mdi-qrcode-scan me-1"></i>
+                            {{ isProcessing ? 'Generating...' : 'Generate QR Code' }}
+                        </button>
+                    </div>
+
+                    <div v-if="showQrCodeDisplay && qrCodeSvgBase64" class="text-center mt-4 p-3 border rounded bg-light">
+                        <h4>QR Code for {{ qrSearchedGuardian ? qrSearchedGuardian.full_name : 'Guardian' }}</h4>
+                        <img
+                            :src="`data:image/svg+xml;base64,${qrCodeSvgBase64}`"
+                            alt="Guardian QR Code"
+                            style="width: 250px; height: 250px; border: 1px solid #eee; padding: 10px; background-color: #fff; display: block; margin: 0 auto;"
+                        >
+                        <button class="btn btn-info mt-3" @click="printDisplayedQrCode">
+                            <i class="mdi mdi-printer me-1"></i> Print QR Code
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
     </div>
 </template>
+
 <style scoped>
-/* Direct color definitions instead of variables */
+/* Your existing styles */
 .max-height-300 {
     max-height: 300px;
     overflow-y: auto;
 }
 
-/* Gold colors */
-.bg-gold { background-color: #FFD700; }
-.bg-gold-light { background-color: #FFE44D; }
-.bg-gold-dark { background-color: #C9B000; }
-.text-gold { color: #FFD700; }
-.border-gold { border-color: #FFD700; }
-
-/* Purple colors */
-.bg-purple { background-color: #6A0DAD; }
-.bg-purple-light { background-color: #9C27B0; }
-.bg-purple-dark { background-color: #4B0082; }
-.text-purple { color: #6A0DAD; }
-.border-purple { border-color: #6A0DAD; }
-
-/* Light backgrounds */
-.bg-light-purple { background-color: rgba(106, 13, 173, 0.1); }
-.bg-light-gold { background-color: rgba(255, 215, 0, 0.1); }
-
-/* Buttons */
-.btn-gold {
-    background-color: #FFD700;
-    color: #000;
-    border-color: #C9B000;
-}
-.btn-gold:hover {
-    background-color: #C9B000;
-    color: #000;
-}
-
-.btn-purple {
-    background-color: #6A0DAD;
-    color: #fff;
-    border-color: #4B0082;
-}
-.btn-purple:hover {
-    background-color: #4B0082;
-    color: #fff;
-}
-
-.btn-outline-gold {
-    color: #C9B000;
-    border-color: #C9B000;
-}
-.btn-outline-gold:hover {
-    background-color: #FFD700;
-    color: #000;
-}
-
-.btn-outline-purple {
-    color: #4B0082;
-    border-color: #4B0082;
-}
-.btn-outline-purple:hover {
-    background-color: #6A0DAD;
-    color: #fff;
-}
-
-/* Cards */
-.stat-card {
-    border: none;
-    border-radius: 10px;
-    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
-    transition: transform 0.3s ease;
-}
-.stat-card:hover {
-    transform: translateY(-5px);
-}
-
-.operation-card {
-    border: 1px solid rgba(0,0,0,0.1);
-    border-radius: 10px;
-    box-shadow: 0 2px 6px rgba(0,0,0,0.05);
-}
-
-/* Logo */
-.logo-container {
-    padding: 15px;
-    background: linear-gradient(135deg, #4B0082 0%, #FFD700 100%);
-    border-radius: 50%;
-    display: inline-block;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-}
-.logo-img {
-    height: 80px;
-    width: 80px;
-    object-fit: contain;
-}
-
-.system-title {
-    color: #4B0082;
-    font-weight: 700;
-    text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
-    margin-top: 15px;
-}
-
-/* Child items */
 .child-item {
     transition: all 0.2s;
 }
@@ -545,37 +739,22 @@ export default {
     cursor: pointer;
 }
 
-/* Badges */
-.badge.bg-gold {
-    background-color: #FFD700 !important;
-    color: #000 !important;
-}
-.badge.bg-purple-dark {
-    background-color: #4B0082 !important;
-    color: #fff !important;
-}
-
-/* Responsive adjustments */
-@media (max-width: 768px) {
-    .logo-container {
-        padding: 10px;
-    }
-    .logo-img {
-        height: 60px;
-        width: 60px;
-    }
-    .system-title {
-        font-size: 1.5rem;
-    }
+/* --- Styles for QR scanner size and centering --- */
+.qr-scanner-container {
+    width: 100%;
+    max-width: 400px; /* Adjust this value to make the camera smaller/larger */
+    height: 300px; /* Adjust this value to control camera height */
+    overflow: hidden;
+    position: relative;
+    border: 1px solid #ddd;
+    border-radius: 8px;
 }
 
-/* Input groups */
-.input-group-text.bg-purple-light {
-    background-color: #9C27B0;
-    color: white;
-}
-.input-group-text.bg-gold-light {
-    background-color: #FFE44D;
-    color: #000;
+.qr-scanner-container >>> video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    border-radius: 8px;
 }
 </style>
