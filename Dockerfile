@@ -1,14 +1,13 @@
-# Build stage
-FROM php:8.2-cli as builder
+# Option 1: Use Alpine-based image (smaller, faster download)
+FROM php:8.2-cli-alpine
 
-ENV DEBIAN_FRONTEND=noninteractive
-
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    git unzip curl \
-    libpng-dev libjpeg-dev libonig-dev libxml2-dev libzip-dev && \
+# Install system dependencies for Alpine
+RUN apk add --no-cache \
+    git unzip curl supervisor \
+    libpng-dev libjpeg-turbo-dev oniguruma-dev libxml2-dev \
+    libzip-dev && \
     docker-php-ext-configure gd --with-jpeg && \
-    docker-php-ext-install -j$(nproc) pdo pdo_mysql zip pcntl gd && \
-    apt-get clean && rm -rf /var/lib/apt/lists/*
+    docker-php-ext-install -j$(nproc) pdo pdo_mysql zip pcntl gd# Build stage
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
