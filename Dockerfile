@@ -1,13 +1,14 @@
-# Option 1: Use Alpine-based image (smaller, faster download)
-FROM php:8.2-cli-alpine
+# Build stage
+FROM php:8.2-cli AS build-stage
 
-# Install system dependencies for Alpine
-RUN apk add --no-cache \
-    git unzip curl supervisor \
-    libpng-dev libjpeg-turbo-dev oniguruma-dev libxml2-dev \
-    libzip-dev && \
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    git unzip curl \
+    libpng-dev libjpeg-dev libonig-dev libxml2-dev libzip-dev && \
     docker-php-ext-configure gd --with-jpeg && \
-    docker-php-ext-install -j$(nproc) pdo pdo_mysql zip pcntl gd# Build stage
+    docker-php-ext-install -j$(nproc) pdo pdo_mysql zip pcntl gd && \
+    apt-get clean && rm -rf /var/lib/apt/lists/*
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
@@ -24,12 +25,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     supervisor && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 
-# Copy PHP extensions from builder
-COPY --from=builder /usr/local/lib/php/extensions/ /usr/local/lib/php/extensions/
-COPY --from=builder /usr/local/etc/php/conf.d/ /usr/local/etc/php/conf.d/
+# Copy PHP extensions from build stage
+COPY --from=build-stage /usr/local/lib/php/extensions/ /usr/local/lib/php/extensions/
+COPY --from=build-stage /usr/local/etc/php/conf.d/ /usr/local/etc/php/conf.d/
 
 WORKDIR /var/www/html
-COPY --from=builder /var/www/html/vendor ./vendor
+COPY --from=build-stage /var/www/html/vendor ./vendor
 COPY . .
 
 RUN composer dump-autoload --optimize --no-dev && \
