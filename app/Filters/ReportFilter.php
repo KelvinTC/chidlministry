@@ -1,12 +1,12 @@
 <?php
 /** @noinspection MethodShouldBeFinalInspection */
 /** @noinspection MissingParameterTypeDeclarationInspection */
-namespace App\filters;
+namespace App\Filters;
 
 
-use App\filters\core\ModelFilter;
+use App\Filters\core\ModelFilter;
 
-class SystemFilter extends ModelFilter
+class ReportFilter extends ModelFilter
 {
     protected  $filters = [
         'search'
@@ -28,7 +28,6 @@ class SystemFilter extends ModelFilter
 
     protected $search = [
       'name',
-      'value',
       'description',
     ];
 

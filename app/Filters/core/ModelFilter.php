@@ -5,7 +5,7 @@
 /** @noinspection MethodShouldBeFinalInspection */
 
 
-namespace App\filters\core;
+namespace App\Filters\core;
 
 
 use Carbon\Carbon;

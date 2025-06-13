@@ -1,21 +1,19 @@
 <?php
 /** @noinspection MethodShouldBeFinalInspection */
 /** @noinspection MissingParameterTypeDeclarationInspection */
-namespace App\filters;
+namespace App\Filters;
 
 
-use App\filters\core\ModelFilter;
+use App\Filters\core\ModelFilter;
 
-class ReportFilter extends ModelFilter
+class BaseFilter extends ModelFilter
 {
     protected  $filters = [
         'search'
     ];
-
     protected  $equal = [
-        'id',
+        'id'
     ];
-
     protected  $dates = [
         'created_at',
         'updated_at'
@@ -27,8 +25,7 @@ class ReportFilter extends ModelFilter
     ];
 
     protected $search = [
-      'name',
-      'description',
+        'name'
     ];
 
 }

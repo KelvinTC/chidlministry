@@ -1,10 +1,10 @@
 <?php
 /** @noinspection MethodShouldBeFinalInspection */
 /** @noinspection MissingParameterTypeDeclarationInspection */
-namespace App\filters;
+namespace App\Filters;
 
 
-use App\filters\core\ModelFilter;
+use App\Filters\core\ModelFilter;
 use Illuminate\Database\Eloquent\Builder;
 
 class ImageFilter extends BaseFilter

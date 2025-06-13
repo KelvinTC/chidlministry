@@ -1,17 +1,15 @@
 <?php
 /** @noinspection MethodShouldBeFinalInspection */
 /** @noinspection MissingParameterTypeDeclarationInspection */
-namespace App\filters;
+namespace App\Filters;
 
 
-class DocumentFilter extends BaseFilter
+use App\Filters\core\ModelFilter;
+
+class RoleFilter extends BaseFilter
 {
     protected $search = [
       'name',
-    ];
-
-    protected $equal = [
-        'document_type' , 'document_id'
     ];
 
 }

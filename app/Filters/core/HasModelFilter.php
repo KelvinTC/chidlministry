@@ -1,6 +1,6 @@
 <?php
 /** @noinspection PhpUnused */
-namespace App\filters\core;
+namespace App\Filters\core;
 
 use Illuminate\Database\Eloquent\Builder;
 
