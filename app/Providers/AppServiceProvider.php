@@ -25,6 +25,8 @@ class AppServiceProvider extends ServiceProvider
 
     {
 
+
+
         Schema::defaultStringLength(191);
 
         //Current User Password Validation
