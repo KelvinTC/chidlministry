@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\filters\DocumentFilter;
+use App\Filters\DocumentFilter;
 use App\Models\Document;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;

@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 
-use App\filters\ImageFilter;
+use App\Filters\ImageFilter;
 use App\Models\Image;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;

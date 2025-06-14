@@ -4,7 +4,7 @@
 namespace App\Core;
 
 
-use App\filters\core\HasModelFilter;
+use App\Filters\core\HasModelFilter;
 use Illuminate\Database\Eloquent\Model;
 use OwenIt\Auditing\Auditable;
 

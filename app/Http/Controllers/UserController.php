@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\filters\UserFilter;
+use App\Filters\UserFilter;
 use App\Jobs\WelcomeUser;
 use App\Models\Role;
 use App\Models\User;

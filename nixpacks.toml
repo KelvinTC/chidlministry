@@ -1,0 +1,29 @@
+[variables]
+PHP_VERSION = "8.2"
+
+[phases.setup]
+nixPkgs = [
+    "php82",
+    "php82Extensions.pdo",
+    "php82Extensions.pdo_mysql",
+    "php82Extensions.gd",
+    "php82Extensions.zip",
+    "php82Extensions.mbstring",
+    "php82Extensions.xml",
+    "php82Extensions.curl",
+    "php82Packages.composer",
+    "supervisor"
+]
+
+[phases.install]
+cmds = ["composer install --no-dev --optimize-autoloader --no-scripts"]
+
+[phases.build]
+cmds = [
+    "composer dump-autoload --optimize",
+    "mkdir -p storage/logs storage/framework/cache storage/framework/sessions storage/framework/views",
+    "chmod -R 775 storage bootstrap/cache"
+]
+
+[start]
+cmd = "supervisord -c supervisord.conf"

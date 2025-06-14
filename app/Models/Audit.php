@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\filters\core\HasModelFilter;
+use App\Filters\core\HasModelFilter;
 use App\Models\User;
 use Carbon\Carbon;
 

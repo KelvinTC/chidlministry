@@ -2,8 +2,8 @@
 
 namespace App\Jobs;
 
-use App\filters\core\HasModelFilter;
-use App\filters\core\ModelFilter;
+use App\Filters\core\HasModelFilter;
+use App\Filters\core\ModelFilter;
 use App\Report\UserReport;
 use App\Models\User;
 use Illuminate\Bus\Queueable;

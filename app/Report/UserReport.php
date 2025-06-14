@@ -4,7 +4,7 @@
 namespace App\Report;
 
 
-use App\filters\UserFilter;
+use App\Filters\UserFilter;
 use App\Models\User;
 use App\Models\ReportRequest;
 use Illuminate\Database\Eloquent\Builder;

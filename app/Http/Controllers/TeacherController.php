@@ -7,7 +7,7 @@ use App\Models\Classes;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\JsonResponse;
 
-class ClassesController extends Controller
+class TeacherController extends Controller
 {
     /**
      * @param ClassesFilter $filter

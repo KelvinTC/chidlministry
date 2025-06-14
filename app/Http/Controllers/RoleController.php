@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\filters\RoleFilter;
+use App\Filters\RoleFilter;
 use App\Models\Role;
 use Illuminate\Http\Request;
 

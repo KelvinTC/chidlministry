@@ -6,10 +6,10 @@ namespace App\Report;
 
 use App\Audit;
 use App\Customer;
-use App\filters\AuditFilter;
-use App\filters\CustomerFilter;
-use App\filters\TransactionFilter;
-use App\filters\UserFilter;
+use App\Filters\AuditFilter;
+use App\Filters\CustomerFilter;
+use App\Filters\TransactionFilter;
+use App\Filters\UserFilter;
 use App\ReportRequest;
 use App\Transaction;
 use App\User;

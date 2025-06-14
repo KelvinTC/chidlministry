@@ -3,7 +3,7 @@
 namespace App\Models;
 
 use App\Core\DefaultModel;
-use App\filters\core\HasModelFilter;
+use App\Filters\core\HasModelFilter;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 
 

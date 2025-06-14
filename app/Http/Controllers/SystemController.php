@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\filters\SystemFilter as Filter;
+use App\Filters\SystemFilter as Filter;
 use App\Models\System as Model;
 use Illuminate\Http\Request;
 

@@ -4,10 +4,10 @@ namespace App\Http\Controllers;
 
 
 use App\Models\Audit;
-use App\filters\AuditFilter;
-use App\filters\core\ModelFilter;
-use App\filters\ReportFilter;
-use App\filters\ReportRequestFilter;
+use App\Filters\AuditFilter;
+use App\Filters\core\ModelFilter;
+use App\Filters\ReportFilter;
+use App\Filters\ReportRequestFilter;
 use App\Jobs\ExportReport;
 use App\Models\Report;
 use App\Models\ReportRequest;

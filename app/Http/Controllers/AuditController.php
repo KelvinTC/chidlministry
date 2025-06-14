@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 
 use App\Models\Audit;
-use App\filters\AuditFilter;
+use App\Filters\AuditFilter;
 use Illuminate\Http\Request;
 
 class AuditController extends Controller
