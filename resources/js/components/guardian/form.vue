@@ -1,161 +1,167 @@
-<script>
-import Form from "../../core/form";
-import DataSelect from "../core/DataSelect.vue";
-import MultiDataSelect from "../core/MultiDataSelect.vue";
-import DefaultSelect from "../core/select.vue"
-
-export default {
-    name: "guardian-form",
-    components: {DefaultSelect, MultiDataSelect, DataSelect  },
-    props: ['edit', 'id'],
-    data() {
-        return {
-            user : window.user,
-            system : {
-            },
-            form: new Form({
-                test : '',
-                name: '',
-                last_name: '',
-                email: '',
-                phone: '',
-                two_factor: '',
-                password: '',
-                roles: [],
-            }, {
-                roles : [],
-            }),
-        };
-    },
-    mounted() {
-        if (this.edit)
-        {
-            this.init();
-        }
-    },
-    methods: {
-        init() {
-            this.form.loading = true;
-            window.axios.get(`/guardian/${this.id}/view`).then((response) => {
-                this.form.extract(response.data.body.model);
-                this.form.store('roles' ,response.data.body.model);
-                this.form.loading = false;
-            });
-        },
-        create() {
-            this.form.submit(this.edit ? `/guardian/${this.id}/update` : '/guardian/create').then((response) => {
-                window.alerts.success(response).then((response) => {
-                    if (!this.edit)
-                    {
-                        console.log(response.data.body);
-                        this.$router.push(`/guardian/${response.data.body.model.id}/view`);
-                    }
-                });
-            }).catch((error) => {
-            }).finally(() => {
-            });
-        }
-    }
-}
-</script>
 <template>
-    <form @submit.prevent="create" class="row">
+    <form @submit.prevent="submitForm" class="row">
         <div class="col-lg-12">
-            <div :class="['dimmer' , form.loading ? 'active' : '']">
+            <div :class="['dimmer', form.loading ? 'active' : '']">
                 <div class="loader"></div>
                 <div class="dimmer-content">
-                    <div class="">
-                        <div class="card-body">
-                            <h4 class="mb-3"> {{ this.edit ? 'Edit' : 'Create' }} User</h4>
-                            <div class="form-horizontal">
-                                <div class="form-group row mb-3 align-items-center">
-                                    <label class="col-lg-3 col-form-label">Name</label>
-                                    <div class="col-lg-9">
-                                        <input type="text" name="name" v-model="form.name"
-                                               :class="[ 'form-control mw-400' , form.errors.get('name') ? 'is-invalid' : '' ]"
-                                               placeholder="Name">
-                                        <div v-text="form.errors.get('name')" class="invalid-feedback"/>
-                                    </div>
-                                </div>
-                                <div class="form-group row mb-3 align-items-center">
-                                    <label class="col-lg-3 col-form-label">Last Name</label>
-                                    <div class="col-lg-9">
-                                        <input type="text" name="last_name" v-model="form.last_name"
-                                               :class="[ 'form-control mw-400' , form.errors.get('last_name') ? 'is-invalid' : '' ]"
-                                               placeholder="Last Name">
-                                        <div v-text="form.errors.get('last_name')" class="invalid-feedback"/>
-                                    </div>
-                                </div>
-                                <div class="form-group row mb-3 align-items-center">
-                                    <label class="col-lg-3 col-form-label">Phone</label>
-                                    <div class="col-lg-9">
-                                        <input type="text" name="phone" v-model="form.phone"
-                                               :class="[ 'form-control mw-400' , form.errors.get('phone') ? 'is-invalid' : '' ]"
-                                               placeholder="Phone">
-                                        <div v-text="form.errors.get('phone')" class="invalid-feedback"/>
-                                    </div>
-                                </div>
+                    <div class="card-body">
+                        <h4 class="mb-3">{{ edit ? 'Edit' : 'Create' }} Guardian</h4>
 
-
-                                <div class="form-group row mb-3 align-items-center">
-                                    <label class="col-lg-3 col-form-label">2 Factor Authentication</label>
-                                    <div class="col-lg-9">
-                                        <select name="job_title" v-model="form.two_factor"
-                                                :class="[ 'form-control mw-400' , form.errors.get('two_factor') ? 'is-invalid' : '' ]">
-                                            <option value="">Choose 2 Factor</option>
-                                            <option value="enabled">enabled</option>
-                                            <option value="disabled">disabled</option>
-                                        </select>
-                                        <div v-text="form.errors.get('two_factor')" class="invalid-feedback"/>
-                                    </div>
-                                </div>
-
-                                <div class="form-group row mb-3 align-items-center">
-                                    <label class="col-lg-3 col-form-label">Email [Login]</label>
-                                    <div class="col-lg-9">
-                                        <input type="email" name="email" v-model="form.email"
-                                               :class="[ 'form-control mw-400' , form.errors.get('email') ? 'is-invalid' : '' ]"
-                                               placeholder="Email">
-                                        <div v-text="form.errors.get('email')" class="invalid-feedback"/>
-                                    </div>
-                                </div>
-
-                                <div v-if="!edit" class="form-group row mb-3 align-items-center">
-                                    <label class="col-lg-3 col-form-label">Password [Login]</label>
-                                    <div class="col-lg-9">
-                                        <input type="password" name="password" v-model="form.password"
-                                               :class="[ 'form-control mw-400' , form.errors.get('password') ? 'is-invalid' : '' ]"
-                                               placeholder="Password">
-                                        <div v-text="form.errors.get('password')" class="invalid-feedback"/>
-                                    </div>
-                                </div>
-
-                                <div class="form-group row mb-3 align-items-center">
-                                    <label class="col-lg-3 col-form-label">Roles</label>
-                                    <div class="col-lg-9">
-                                        <multi-data-select select="name"  :start="form.storage.roles"  v-model="form.roles" name="Roles" :url="`/roles`" prefix="list">
-                                            <template #select="{row}">
-                                                <default-select :row="row"/>
-                                            </template>
-                                        </multi-data-select>
-                                        <div v-text="form.errors.get('roles')" class="text-danger font-12"/>
-                                    </div>
-                                </div>
-
-                                <div class="form-group mb-0 justify-content-end row">
-                                    <div class="col-lg-9">
-                                        <button type="submit" @click.prevent="create"
-                                                :class="['btn btn-primary' , form.loading ? 'btn-loading' : '']">{{
-                                                this.edit ? 'Edit' : 'Create' }} User
-                                        </button>
-                                    </div>
-                                </div>
+                        <!-- Guardian Details -->
+                        <div class="form-group row mb-3">
+                            <label class="col-lg-3 col-form-label">First Name</label>
+                            <div class="col-lg-9">
+                                <input v-model="form.first_name" class="form-control mw-400" placeholder="First Name" />
                             </div>
                         </div>
+                        <div class="form-group row mb-3">
+                            <label class="col-lg-3 col-form-label">Last Name</label>
+                            <div class="col-lg-9">
+                                <input v-model="form.last_name" class="form-control mw-400" placeholder="Last Name" />
+                            </div>
+                        </div>
+                        <div class="form-group row mb-3">
+                            <label class="col-lg-3 col-form-label">National ID</label>
+                            <div class="col-lg-9">
+                                <input v-model="form.national_id" class="form-control mw-400" placeholder="National ID" />
+                            </div>
+                        </div>
+                        <div class="form-group row mb-3">
+                            <label class="col-lg-3 col-form-label">Phone</label>
+                            <div class="col-lg-9">
+                                <input v-model="form.phone" class="form-control mw-400" placeholder="Phone" />
+                            </div>
+                        </div>
+                        <div class="form-group row mb-3">
+                            <label class="col-lg-3 col-form-label">Address</label>
+                            <div class="col-lg-9">
+                                <input v-model="form.address" class="form-control mw-400" placeholder="Address" />
+                            </div>
+                        </div>
+                        <div class="form-group row mb-3">
+                            <label class="col-lg-3 col-form-label">Relationship</label>
+                            <div class="col-lg-9">
+                                <input v-model="form.relationship" class="form-control mw-400" placeholder="Relationship" />
+                            </div>
+                        </div>
+
+                        <!-- Children -->
+                        <hr />
+                        <h5>Add Children</h5>
+                        <div v-for="(child, index) in form.children" :key="index" class="border p-3 mb-3 rounded">
+                            <div class="form-group mb-2">
+                                <input v-model="child.first_name" class="form-control" placeholder="Child First Name" />
+                            </div>
+                            <div class="form-group mb-2">
+                                <input v-model="child.last_name" class="form-control" placeholder="Child Last Name" />
+                            </div>
+                            <div class="form-group mb-2">
+                                <input v-model="child.date_of_birth"
+                                       type="date"
+                                       class="form-control"
+                                       placeholder="Date of Birth" />
+                            </div>
+                            <div class="form-group mb-2">
+                                <input v-model="child.date_of_birth" class="form-control" placeholder="Date of Birth" />
+                            </div>
+                            <div class="form-group mb-2">
+                                <input v-model="child.class_id" class="form-control" placeholder="Class ID" />
+                            </div>
+<!--                            <div class="form-group mb-2">-->
+<!--                                <input v-model="child.status" class="form-control" placeholder="Status" />-->
+<!--                            </div>-->
+<!--                            <div class="form-group mb-2">-->
+<!--                                <input v-model="child.relationship" class="form-control" placeholder="Relationship (e.g. Father)" />-->
+<!--                            </div>-->
+<!--                            <div class="form-check mb-2">-->
+<!--                                <input type="checkbox" v-model="child.is_authorized" class="form-check-input" />-->
+<!--                                <label class="form-check-label">Is Authorized?</label>-->
+<!--                            </div>-->
+                            <button type="button" class="btn btn-sm btn-danger" @click="removeChild(index)">Remove Child</button>
+                        </div>
+                        <button type="button" class="btn btn-secondary mb-4" @click="addChild">Add Another Child</button>
+
+                        <!-- Submit -->
+                        <div class="form-group row">
+                            <div class="col-lg-9 offset-lg-3">
+                                <button :class="['btn btn-primary', form.loading ? 'btn-loading' : '']" type="submit">
+                                    {{ edit ? 'Update' : 'Create' }} Guardian
+                                </button>
+                            </div>
+                        </div>
+
                     </div>
                 </div>
             </div>
         </div>
     </form>
-
 </template>
+
+<script>
+import Form from "../../core/form";
+
+export default {
+    name: "guardian-form",
+    props: ['edit', 'id'],
+    data() {
+        return {
+            form: new Form({
+                first_name: '',
+                last_name: '',
+                national_id: '',
+                phone: '',
+                address: '',
+                relationship: '',
+                children: [],
+            }),
+        };
+    },
+    mounted() {
+        if (this.edit) {
+            this.loadGuardian();
+        }
+    },
+    methods: {
+        loadGuardian() {
+            this.form.loading = true;
+            window.axios.get(`/guardian/${this.id}/view`).then((response) => {
+                this.form.extract(response.data.body.guardian);
+                this.form.children = response.data.body.guardian.children.map(child => ({
+                    ...child,
+                    relationship: child.pivot.relationship,
+                    is_authorized: child.pivot.is_authorized,
+                }));
+            }).finally(() => {
+                this.form.loading = false;
+            });
+        },
+        addChild() {
+            this.form.children.push({
+                first_name: '',
+                last_name: '',
+                date_of_birth: '',
+                class_id: '',
+                // status: '',
+                // is_authorized: true,
+            });
+        },
+        removeChild(index) {
+            this.form.children.splice(index, 1);
+        },
+        submitForm() {
+            const url = this.edit ? `/guardian/${this.id}/update` : '/guardian/create';
+            this.form.submit(url)
+                .then((response) => {
+                    window.alerts.success(response).then(() => {
+                        if (!this.edit) {
+                            this.$router.push(`/guardian/${response.data.body.guardian.id}/view`);
+                        }
+                    });
+                })
+                .catch((error) => {
+                    console.error(error);
+                });
+        }
+    }
+};
+</script>

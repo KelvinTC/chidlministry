@@ -18,8 +18,8 @@ export default {
                 first_name: '',
                 last_name: '',
                 date_of_birth: '',
-                class_id: '',
-                status: '',
+                // class_id: '',
+                // status: '',
                 password: '',
                 roles: [],
 
@@ -97,25 +97,25 @@ export default {
                                         <div v-text="form.errors.get('date_of_birth')" class="invalid-feedback"/>
                                     </div>
                                 </div>
-                                <div class="form-group row mb-3 align-items-center">
-                                    <label class="col-lg-3 col-form-label">Class</label>
-                                    <div class="col-lg-9">
-                                        <select name="class_id" v-model="form.class_id"
-                                                :class="[ 'form-control mw-400' , form.errors.get('class_id') ? 'is-invalid' : '' ]">
-                                        </select>
-                                        <div v-text="form.errors.get('class_id')" class="invalid-feedback"/>
-                                    </div>
-                                </div>
+<!--                                <div class="form-group row mb-3 align-items-center">-->
+<!--                                    <label class="col-lg-3 col-form-label">Class</label>-->
+<!--                                    <div class="col-lg-9">-->
+<!--                                        <select name="class_id" v-model="form.class_id"-->
+<!--                                                :class="[ 'form-control mw-400' , form.errors.get('class_id') ? 'is-invalid' : '' ]">-->
+<!--                                        </select>-->
+<!--                                        <div v-text="form.errors.get('class_id')" class="invalid-feedback"/>-->
+<!--                                    </div>-->
+<!--                                </div>-->
 
-                                <div class="form-group row mb-3 align-items-center">
-                                    <label class="col-lg-3 col-form-label">Status</label>
-                                    <div class="col-lg-9">
-                                        <input type="text" name="status" v-model="form.status"
-                                               :class="[ 'form-control mw-400' , form.errors.get('status') ? 'is-invalid' : '' ]"
-                                               placeholder="Status">
-                                        <div v-text="form.errors.get('status')" class="invalid-feedback"/>
-                                    </div>
-                                </div>
+<!--                                <div class="form-group row mb-3 align-items-center">-->
+<!--                                    <label class="col-lg-3 col-form-label">Status</label>-->
+<!--                                    <div class="col-lg-9">-->
+<!--                                        <input type="text" name="status" v-model="form.status"-->
+<!--                                               :class="[ 'form-control mw-400' , form.errors.get('status') ? 'is-invalid' : '' ]"-->
+<!--                                               placeholder="Status">-->
+<!--                                        <div v-text="form.errors.get('status')" class="invalid-feedback"/>-->
+<!--                                    </div>-->
+<!--                                </div>-->
 
                                 <div class="form-group mb-0 justify-content-end row">
                                     <div class="col-lg-9">

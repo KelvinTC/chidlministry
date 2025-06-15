@@ -12,14 +12,14 @@ export default {
     methods : {
         action(action)
         {
-            window.action(action , 'User' , `${window.location.origin}/users/${this.$route.params.id}/${action}`).then((response) => {
+            window.action(action , 'Guardian' , `${window.location.origin}/guardian/${this.$route.params.id}/${action}`).then((response) => {
                 this.model = response.data.body.model;
             });
         },
         init()
         {
             this.loading = true;
-            window.axios.get(`${window.location.origin}/users/${this.$route.params.id}/view`).then((response) => {
+            window.axios.get(`${window.location.origin}/guardian/${this.$route.params.id}/view`).then((response) => {
                 this.model = response.data.body.model;
             }).finally(() => {
                 this.loading = false;
@@ -40,7 +40,7 @@ export default {
                     <div class="ribbon-box ">
                         <div class="card-body">
                             <div class="d-flex align-items-center mb-3 flex-wrap">
-                                <h4 class="header-title m-0 flex-fill">User Information</h4>
+                                <h4 class="header-title m-0 flex-fill">Guardian Information</h4>
                                 <div class="">
                                     <button @click="action('reset')" type="button" class="btn btn-light m-1">
                                         <i class="mdi mdi-lightbulb-outline mr-1"></i> Reset

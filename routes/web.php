@@ -4,6 +4,7 @@ use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AuditController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DocumentController;
+use App\Http\Controllers\GuardianController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\ImageController;
 use App\Http\Controllers\ReportController;
@@ -152,6 +153,12 @@ Route::middleware('auth')->group(function (){
             /***************************************************************
              * Images
              */
+
+            Route::prefix('guardian')->group(function () {
+                Route::post('/create', [GuardianController::class, 'store']);
+                Route::post('/{guardian}/update', [GuardianController::class, 'update']);
+                Route::get('/{guardian}/view', [GuardianController::class, 'view']);
+            });
 
             Route::prefix('images')->group(function (){
                 Route::get("/{id}/{type}/list" , [ImageController::class , 'index']);

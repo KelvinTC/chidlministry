@@ -3,10 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Filters\GuardianFilter;
+use App\Models\Child;
 use App\Models\Guardian;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
+use Illuminate\Support\Facades\DB;
 
 class GuardianController extends Controller
 {
@@ -30,31 +32,89 @@ class GuardianController extends Controller
      * @param Request $request
      * @return JsonResponse
      */
+//    public function store(Request $request)
+//    {
+//        $request->validate([
+//            'first_name' => ['required'],
+//            'last_name' => ['required'],
+//            'national_id' => ['required', 'unique:guardians,national_id'],
+//            'phone' => ['required'],
+//            'email' => ['nullable', 'email'],
+//        ]);
+//
+//        $model = Guardian::create([
+//            'first_name' => $request->get('first_name'),
+//            'last_name' => $request->get('last_name'),
+//            'national_id' => $request->get('national_id'),
+//            'phone' => $request->get('phone'),
+//            'email' => $request->get('email'),
+//            'address' => $request->get('address'),
+//        ]);
+//
+//        if ($request->has('children')) {
+//            $model->children()->sync($request->get('children'));
+//        }
+//
+//        return api()->data('model', $model)->build('Guardian was created successfully');
+//    }
+
     public function store(Request $request)
     {
-        $request->validate([
-            'first_name' => ['required'],
-            'last_name' => ['required'],
-            'national_id' => ['required', 'unique:guardians,national_id'],
-            'phone' => ['required'],
-            'email' => ['nullable', 'email'],
+        $validated = $request->validate([
+            'first_name' => 'required|string',
+            'last_name' => 'required|string',
+            'national_id' => 'required|string',
+            'relationship' => 'required|string',
+//            'email' => 'required|email|unique:guardians,email',
+            'phone' => 'nullable|string',
+//            'password' => 'required|string|min:6',
+//            'roles' => 'array',
+            'children' => 'nullable|array',
+            'children.*.first_name' => 'required|string',
+            'children.*.last_name' => 'required|string',
+            'children.*.date_of_birth' => 'nullable|date',
+            'children.*.class_id' => 'nullable|exists:classes,id',
+//            'children.*.relationship' => 'required|string',  // <-- Added
+//            'children.*.status' => 'nullable|string',
         ]);
 
-        $model = Guardian::create([
-            'first_name' => $request->get('first_name'),
-            'last_name' => $request->get('last_name'),
-            'national_id' => $request->get('national_id'),
-            'phone' => $request->get('phone'),
-            'email' => $request->get('email'),
-            'address' => $request->get('address'),
+        DB::transaction(function () use ($validated) {
+            $guardian = Guardian::create([
+                'first_name' => $validated['first_name'],
+                'last_name' => $validated['last_name'],
+                'national_id' => $validated['national_id'],
+                'relationship' => $validated['relationship'], // guardian's relationship
+                'phone' => $validated['phone'],
+            ]);
+//            // Attach roles if needed
+//            if (!empty($validated['roles'])) {
+//                $guardian->syncRoles($validated['roles']);
+//            }
+
+            // Attach children
+            if (!empty($validated['children'])) {
+                foreach ($validated['children'] as $childData) {
+                    $child = Child::create([
+                        'first_name' => $childData['first_name'],
+                        'last_name' => $childData['last_name'],
+                        'date_of_birth' => $childData['date_of_birth'] ?? null,
+                        'class_id' => $childData['class_id'] ?? null,
+                        'status' => $childData['status'] ?? 'active',
+                    ]);
+
+                    // Attach child with pivot data including relationship from guardian
+                    $guardian->children()->attach($child->id, ['relationship' => $validated['relationship']]);
+
+                }
+            }
+        });
+
+        return response()->json([
+            'message' => 'Guardian created successfully with children.',
         ]);
-
-        if ($request->has('children')) {
-            $model->children()->sync($request->get('children'));
-        }
-
-        return api()->data('model', $model)->build('Guardian was created successfully');
     }
+
+
 
     public function update(Request $request, Guardian $model)
     {
@@ -63,7 +123,7 @@ class GuardianController extends Controller
             'last_name' => ['required'],
             'national_id' => ['required', 'unique:guardians,national_id,'.$model->id],
             'phone' => ['required'],
-            'email' => ['nullable', 'email'],
+//            'email' => ['nullable', 'email'],
         ]);
 
         $model->update([
@@ -71,7 +131,7 @@ class GuardianController extends Controller
             'last_name' => $request->get('last_name'),
             'national_id' => $request->get('national_id'),
             'phone' => $request->get('phone'),
-            'email' => $request->get('email'),
+//            'email' => $request->get('email'),
             'address' => $request->get('address'),
         ]);
 

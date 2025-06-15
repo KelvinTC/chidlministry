@@ -675,7 +675,7 @@ export default {
                             <router-link to="/child/open/create" class="btn btn-primary btn-lg">
                                 <i class="mdi mdi-baby-face-outline me-2"></i> Add New Child
                             </router-link>
-                            <router-link to="/guardian/create" class="btn btn-success btn-lg">
+                            <router-link to="/guardian/open/create" class="btn btn-success btn-lg">
                                 <i class="mdi mdi-account-plus me-2"></i> Add New Guardian
                             </router-link>
                         </div>

@@ -14,7 +14,7 @@ class Guardian extends Model
         'last_name',
         'national_id',
         'phone',
-        'email',
+//        'email',
         'address'
     ];
 
