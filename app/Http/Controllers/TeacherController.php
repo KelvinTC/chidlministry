@@ -3,19 +3,21 @@
 namespace App\Http\Controllers;
 
 use App\Filters\ClassesFilter;
+use App\Filters\TeacherFilter;
 use App\Models\Classes;
+use App\Models\Teacher;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\JsonResponse;
 
 class TeacherController extends Controller
 {
     /**
-     * @param ClassesFilter $filter
+     * @param TeacherFilter $filter
      * @return JsonResponse
      */
-    public function index(ClassesFilter $filter)
+    public function index(TeacherFilter $filter)
     {
-        $list = Classes::filter($filter, [
+        $list = Teacher::filter($filter, [
         ])->with(['teacher', 'children'])->paginate(
             request()->get('size') ? request()->get('size') : 30
         );

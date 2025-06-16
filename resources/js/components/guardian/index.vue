@@ -6,19 +6,19 @@ export default {
 }
 </script>
 <template>
-    <page-index url="/guardian" prefix="guardians" name="Users">
+    <page-index url="/guardian" prefix="guardians" name="Guardian">
         <template #actions>
             <router-link to="/guardian/open/create" class="btn btn-primary ms-2">New User</router-link>
         </template>
         <template #filters="{ filters , data }">
             <div class="">
-                <div class="me-2">
-                    <select v-model="filters['status']" class="form-select">
-                        <option :value="undefined">Choose Mode</option>
-                        <option :value="1">Activated</option>
-                        <option :value="false">Deactivated</option>
-                    </select>
-                </div>
+<!--                <div class="me-2">-->
+<!--                    <select v-model="filters['status']" class="form-select">-->
+<!--                        <option :value="undefined">Choose Mode</option>-->
+<!--                        <option :value="1">Activated</option>-->
+<!--                        <option :value="false">Deactivated</option>-->
+<!--                    </select>-->
+<!--                </div>-->
             </div>
         </template>
         <template #sort>
@@ -27,13 +27,13 @@ export default {
         </template>
         <template #table-header>
             <th></th>
+
             <th class="text-center"></th>
-            <th>Name</th>
+            <th>First Name</th>
             <th>Last Name</th>
+            <th>National ID</th>
             <th>Phone</th>
-            <th>Email</th>
-            <th>Status</th>
-            <th>Date</th>
+            <th>Address</th>
             <th class="text-center"></th>
         </template>
         <template #table-row="{ row , data }">
@@ -51,24 +51,27 @@ export default {
                 </div>
             </td>
             <td>
-                {{ row.name }}
+                {{ row.first_name }}
             </td>
             <td>
                 {{ row.last_name }}
             </td>
             <td>
+                {{ row.national_id }}
+            </td>
+            <td>
                 {{ row.phone }}
             </td>
             <td>
-                {{ row.email }}
+                {{ row.address }}
             </td>
-            <td>
-                <i :class="['mdi mdi-square' , row.status ? 'text-success' : 'text-danger']"></i>
-            </td>
-            <td>
-                Created : <strong>{{ $filters.date_limit(row.created_at) }}</strong> <br>
-                Updated : <strong>{{ $filters.date_limit(row.updated_at) }}</strong> <br>
-            </td>
+<!--            <td>-->
+<!--                <i :class="['mdi mdi-square' , row.status ? 'text-success' : 'text-danger']"></i>-->
+<!--            </td>-->
+<!--            <td>-->
+<!--                Created : <strong>{{ $filters.date_limit(row.created_at) }}</strong> <br>-->
+<!--                Updated : <strong>{{ $filters.date_limit(row.updated_at) }}</strong> <br>-->
+<!--            </td>-->
             <td>
                 <router-link :to="`/guardian/${row.id}/edit`" class="action-icon text-primary me-2">
                     <i class="mdi mdi-square-edit-outline mdi-24px"/>

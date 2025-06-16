@@ -24,7 +24,7 @@ class GuardianController extends Controller
         );
 
         return api()
-            ->data('list', $list)
+            ->data('guardians', $list)
             ->build();
     }
 

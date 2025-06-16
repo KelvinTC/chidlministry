@@ -2,7 +2,7 @@
 import PageOpen from "../core/page-open.vue";
 import Can from "../core/can.vue";
 export default {
-    name: "user-open",
+    name: "guardian-open",
     components: {Can, PageOpen},
 }
 </script>
@@ -10,7 +10,7 @@ export default {
     <page-open>
         <template #create>
             <router-link exact :to="`/guardian/open/create`" class="side-nav-link px-4 py-2 d-flex align-items-center" exact-active-class="open-link-active">
-                <i class="mdi mdi-plus  me-2"></i> <span> New User </span>
+                <i class="mdi mdi-plus  me-2"></i> <span> New Guardian </span>
             </router-link>
         </template>
         <template #links>
