@@ -200,12 +200,21 @@
                             <i class="fas fa-user-cog me-2"></i>
                             <span>Profile Settings</span>
                         </router-link>
+
                         <div class="dropdown-divider"></div>
-                        <a @click.prevent="logout" href="#" class="dropdown-item text-danger">
+
+                        <!-- Logout Link using plain JS -->
+                        <a href="#" class="dropdown-item text-danger" onclick="event.preventDefault(); document.getElementById('logout-form').submit();">
                             <i class="fas fa-sign-out-alt me-2"></i>
                             <span>Logout</span>
                         </a>
                     </div>
+
+                    <!-- Hidden logout form -->
+                    <form id="logout-form" action="{{ route('logout') }}" method="POST" style="display: none;">
+                        @csrf
+                    </form>
+
                 </li>
             </ul>
         </div>

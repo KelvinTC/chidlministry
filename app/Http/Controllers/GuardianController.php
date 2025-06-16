@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Filters\GuardianFilter;
+use App\Filters\UserFilter;
 use App\Models\Child;
 use App\Models\Guardian;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
@@ -16,16 +18,27 @@ class GuardianController extends Controller
      * @param GuardianFilter $filter
      * @return JsonResponse
      */
+
+//    public function index(GuardianFilter $filter)
+//    {
+//        $list = Guardian::filter($filter, [
+//        ])->paginate(
+//            request()->get('size')
+//                ? request()->get('size')
+//                : 30
+//        );
+//
+//        return api()
+//            ->data('guardians' , $list)
+//            ->build();
+//    }
+
     public function index(GuardianFilter $filter)
     {
-        $list = Guardian::filter($filter, [
-        ])->with(['children'])->paginate(
-            request()->get('size') ? request()->get('size') : 30
-        );
+        $list = Guardian::filter($filter, [])->paginate(request()->get('size') ?: 30);
 
-        return api()
-            ->data('guardians', $list)
-            ->build();
+        // ✅ Return raw pagination (the Vue component expects this)
+        return response()->json($list);
     }
 
     /**

@@ -80,6 +80,9 @@ app.component('reset-form', Reset);
 import Change from './components/auth/ChangePassword.vue';
 app.component('change-password-form', Change);
 
+// import Logout from './components/auth/Logout.vue';
+// app.component('logout', Logout);
+
 // Filters
 
 app.config.globalProperties.$filters = {

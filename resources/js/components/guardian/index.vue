@@ -8,7 +8,7 @@ export default {
 <template>
     <page-index url="/guardian" prefix="guardians" name="Guardian">
         <template #actions>
-            <router-link to="/guardian/open/create" class="btn btn-primary ms-2">New User</router-link>
+            <router-link to="/guardian/open/create" class="btn btn-primary ms-2">New Guardian</router-link>
         </template>
         <template #filters="{ filters , data }">
             <div class="">
