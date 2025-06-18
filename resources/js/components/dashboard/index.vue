@@ -117,14 +117,27 @@ export default {
                 this.qrSearchNationalId = formattedId;
             }
 
-
+            // Only proceed if we have exactly 13 characters (including hyphen)
             if (formattedId.length === 13) {
                 try {
                     const response = await axios.get(`/api/v1/guardians/${encodeURIComponent(formattedId)}/children`);
+
                     if (response.data?.guardian) {
                         this.qrSearchedGuardian = response.data.guardian;
                         this.qrSearchError = null;
-                        this.notify('Guardian found! Click "Generate QR Code"');
+                        this.notify(`Guardian found: ${response.data.guardian.full_name}`, 'success');
+
+                        // Additional check for children
+                        if (response.data.children && response.data.children.length > 1) {
+                            this.notify(`Found ${response.data.children.length} registered children`, 'info');
+                        } else {
+                            this.notify('No children registered for this guardian', 'info');
+                        }
+                        if (response.data.children && response.data.children.length == 1) {
+                            this.notify(`Found ${response.data.children.length} registered child`, 'info');
+                        } else {
+                            this.notify('No children registered for this guardian', 'info');
+                        }
                     } else {
                         throw new Error('Guardian data not found in response');
                     }
@@ -134,13 +147,9 @@ export default {
 
                     if (error.response?.status === 404) {
                         this.qrSearchError = `Guardian with National ID ${formattedId} not found`;
+                        this.notify(this.qrSearchError, 'error');
                     } else {
-                        this.qrSearchError = error.response?.data?.message ||
-                            error.message ||
-                            'Error searching for guardian';
-                    }
-
-                    if (error.response?.status !== 404) {
+                        this.qrSearchError = error.response?.data?.message || error.message || 'Error searching for guardian';
                         this.notify(this.qrSearchError, 'error');
                     }
                 }
@@ -327,24 +336,36 @@ export default {
                 }
             }
 
+            // Only proceed if we have exactly 13 characters (including hyphen)
             if (formattedId.length === 13) {
                 try {
                     const response = await axios.get(`/api/v1/guardians/${encodeURIComponent(formattedId)}/children`);
 
-                    if (type === 'checkin') {
-                        this.checkInChildren = response.data.children.map(child => ({
-                            ...child,
-                            is_present: child.current_status === 'present'
-                        }));
-                        this.showCheckInChildren = true;
-                    } else {
-                        this.checkOutChildren = response.data.children
-                            .filter(child => child.current_status === 'present')
-                            .map(child => ({
+                    if (response.data.children && response.data.children.length > 0) {
+                        if (type === 'checkin') {
+                            this.checkInChildren = response.data.children.map(child => ({
                                 ...child,
-                                is_present: true
+                                is_present: child.current_status === 'present'
                             }));
-                        this.showCheckOutChildren = this.checkOutChildren.length > 0;
+                            this.showCheckInChildren = true;
+                            this.notify(`Found ${response.data.children.length} children for guardian`, 'success');
+                        } else {
+                            this.checkOutChildren = response.data.children
+                                .filter(child => child.current_status === 'present')
+                                .map(child => ({
+                                    ...child,
+                                    is_present: true
+                                }));
+                            this.showCheckOutChildren = this.checkOutChildren.length > 0;
+                            if (this.checkOutChildren.length > 0) {
+                                this.notify(`Found ${this.checkOutChildren.length} children present for checkout`, 'success');
+                            } else {
+                                this.notify('No children currently present for checkout', 'info');
+                            }
+                        }
+                    } else {
+                        this.hideChildrenDropdown(type);
+                        this.notify(`Guardian found but no children registered`, 'info');
                     }
                 } catch (error) {
                     this.hideChildrenDropdown(type);
@@ -358,6 +379,7 @@ export default {
                 this.hideChildrenDropdown(type);
             }
         },
+
 
 
         handleNationalIdInput(event, field) {
@@ -383,6 +405,7 @@ export default {
             }
 
             // Auto-search when reaching 13 characters
+            clearTimeout(this.searchTimeout);
             if (value.length === 13) {
                 if (field === 'checkIn') {
                     this.searchChildrenByGuardianId(value, 'checkin');
@@ -530,12 +553,12 @@ export default {
         <!-- Error Modal -->
         <div v-if="showErrorModal" class="modal-overlay">
             <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title">Error</h5>
+<!--                <div class="modal-header">-->
+<!--                    <h5 class="modal-title">Response</h5>-->
                     <button type="button" class="close" @click="closeErrorModal">
                         <span>&times;</span>
                     </button>
-                </div>
+<!--                </div>-->
                 <div class="modal-body">
                     <p>{{ errorMessage }}</p>
                 </div>
