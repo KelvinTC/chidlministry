@@ -319,7 +319,7 @@
             <div class="container-fluid">
                 <div class="row">
                     <div class="col-md-6">
-                        {{ now()->format('Y') }} © {{ config('app.name') }} - School Management System
+                        {{ now()->format('Y') }} © {{ config('app.name') }} - KCTechSolutions Ltd
                     </div>
                     <div class="col-md-6 text-end">
                         <span class="text-muted">v1.0.0</span>

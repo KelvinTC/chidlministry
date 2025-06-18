@@ -4,9 +4,6 @@ import PageIndex from "../core/page-index.vue";
 import { QrcodeStream } from 'vue-qrcode-reader';
 import Toast from 'vue-toastification'
 import 'vue-toastification/dist/index.css'
-// const app = createApp(App)
-// app.use(Toast)
-
 
 export default {
     components: {PageIndex, QrcodeStream},
@@ -24,52 +21,86 @@ export default {
             selectedCheckInChildren: [],
             selectedCheckOutChildren: [],
             searchTimeout: null,
+            showErrorModal: false,
+            errorMessage: '',
 
-            // --- QR Code Data Properties ---
+            // QR Code Data Properties
             scannedCode: null,
             qrScanError: null,
-            scanning: false, // Controls camera visibility and "Stop Scanning" button
-            // --- End QR Code Data Properties ---
-
-            // --- New properties for QR code generation/display ---
-            qrSearchNationalId: '', // Binds to the input for searching guardian
-            qrSearchedGuardian: null, // Stores the guardian object found by search
-            qrCodeSvgBase64: null, // Stores the Base64 SVG string of the QR code
-            showQrCodeDisplay: false, // Controls visibility of the QR code image area
-            qrSearchTimeout: null, // For debouncing the search input
-            qrSearchError: null, //
+            scanning: false,
+            qrSearchNationalId: '',
+            qrSearchedGuardian: null,
+            qrCodeSvgBase64: null,
+            showQrCodeDisplay: false,
+            qrSearchTimeout: null,
+            qrSearchError: null,
         }
     },
     methods: {
-        // Safe toast notification helper
         notify(message, type = 'success') {
-            if (this.$toast?.[type]) {
-                this.$toast[type](message);
-            } else if (this.$toast) {
-                this.$toast(message); // Fallback to default toast
-            } else {
-                // Ultimate fallback to console and alert
-                console[type === 'error' ? 'error' : 'log'](message);
-                alert(`${type.toUpperCase()}: ${message}`);
+            try {
+                if (this.$toast?.[type]) {
+                    this.$toast[type](message);
+                } else if (this.$toast) {
+                    this.$toast(message);
+                } else {
+                    console[type === 'error' ? 'error' : 'log'](message);
+                    this.showError(message, type);
+                }
+            } catch (e) {
+                console.error('Notification error:', e);
+                this.showError(message);
             }
         },
 
-        // --- QR Code Methods ---
+        startQrScan() {
+            this.scanning = true; // Only set to true when user clicks the button
+            this.scannedCode = null;
+            this.qrScanError = null;
+            this.resetCheckInForm();
+            this.resetCheckOutForm();
+        },
+
+        stopQrScan() {
+            this.scanning = false;
+            this.scannedCode = null;
+            this.qrScanError = null;
+            this.isProcessing = false;
+            this.resetCheckInForm();
+            this.resetCheckOutForm();
+        },
+
+        showError(message, type = 'error') {
+            this.errorMessage = message;
+            this.showErrorModal = true;
+        },
+
+        closeErrorModal() {
+            this.showErrorModal = false;
+            this.errorMessage = '';
+        },
+
+        formatNationalId(id) {
+            if (!id) return id;
+            const cleanId = id.replace(/-/g, '');
+            if (cleanId.length > 2 && !cleanId.includes('-')) {
+                return `${cleanId.substring(0, 2)}-${cleanId.substring(2)}`;
+            }
+            return cleanId;
+        },
+
         async onScan(detectedCodes) {
             if (detectedCodes.length > 0) {
                 const firstCode = detectedCodes[0];
                 this.scannedCode = firstCode.rawValue;
                 this.qrScanError = null;
                 this.scanning = false;
-                console.log(`QR Code Scanned: ${this.scannedCode}`);
                 await this.handleQrCheckInCheckOut();
             }
         },
 
         handleQrCodeSearchInput() {
-            if (this.qrSearchTimeout) {
-                clearTimeout(this.qrSearchTimeout);
-            }
+            clearTimeout(this.qrSearchTimeout);
             this.qrSearchTimeout = setTimeout(() => {
                 this.searchGuardianForQrCode(this.qrSearchNationalId);
             }, 500);
@@ -81,28 +112,41 @@ export default {
             this.showQrCodeDisplay = false;
             this.qrSearchError = null;
 
-            if (!nationalId.trim()) return;
+            const formattedId = this.formatNationalId(nationalId.trim());
+            if (formattedId !== nationalId) {
+                this.qrSearchNationalId = formattedId;
+            }
 
-            try {
-                const response = await axios.get(`/api/v1/guardians/${nationalId}/children`);
-                console.log("API Response:", response.data);
-                this.qrSearchedGuardian = response.data.guardian;
-                this.qrSearchError = null;
-                this.notify('Guardian found! Click "Generate QR Code"');
-            } catch (error) {
-                console.error("API call failed:", error);
-                this.qrSearchedGuardian = null;
 
-                let errorMessage = 'Guardian not found or error fetching data.';
-                if (error.response?.data?.message) {
-                    errorMessage = error.response.data.message;
-                } else if (error.message) {
-                    errorMessage = error.message;
+            if (formattedId.length === 13) {
+                try {
+                    const response = await axios.get(`/api/v1/guardians/${encodeURIComponent(formattedId)}/children`);
+                    if (response.data?.guardian) {
+                        this.qrSearchedGuardian = response.data.guardian;
+                        this.qrSearchError = null;
+                        this.notify('Guardian found! Click "Generate QR Code"');
+                    } else {
+                        throw new Error('Guardian data not found in response');
+                    }
+                } catch (error) {
+                    console.error("API call failed:", error);
+                    this.qrSearchedGuardian = null;
+
+                    if (error.response?.status === 404) {
+                        this.qrSearchError = `Guardian with National ID ${formattedId} not found`;
+                    } else {
+                        this.qrSearchError = error.response?.data?.message ||
+                            error.message ||
+                            'Error searching for guardian';
+                    }
+
+                    if (error.response?.status !== 404) {
+                        this.notify(this.qrSearchError, 'error');
+                    }
                 }
-                this.qrSearchError = errorMessage;
-                this.notify(errorMessage, 'error');
             }
         },
+
         async generateAllGuardianQrCodes() {
             if (!confirm('This will generate QR codes for ALL guardians. Continue?')) {
                 return;
@@ -112,8 +156,6 @@ export default {
             try {
                 const response = await axios.get('/api/v1/guardians/generate-all-qr-codes');
                 this.notify(`Successfully generated ${response.data.count} QR codes!`);
-
-                // Optionally download the zip file if your backend returns one
                 if (response.data.zip_url) {
                     window.open(response.data.zip_url, '_blank');
                 }
@@ -124,7 +166,6 @@ export default {
                 this.isProcessing = false;
             }
         },
-
 
         async generateAndDisplayQrCode() {
             if (!this.qrSearchedGuardian?.id) {
@@ -155,9 +196,7 @@ export default {
             this.qrCodeSvgBase64 = null;
             this.showQrCodeDisplay = false;
             this.qrSearchError = null;
-            if (this.qrSearchTimeout) {
-                clearTimeout(this.qrSearchTimeout);
-            }
+            clearTimeout(this.qrSearchTimeout);
         },
 
         printDisplayedQrCode() {
@@ -173,29 +212,29 @@ export default {
             }
 
             const imageHtml = `
-            <!DOCTYPE html>
-            <html>
-            <head>
-                <title>Print Guardian QR Code</title>
-                <style>
-                    body { text-align: center; font-family: sans-serif; }
-                    img { max-width: 100%; height: auto; display: block; margin: 20px auto; border: 1px solid #ccc; padding: 10px; }
-                    h1, h2 { color: #333; }
-                    .guardian-name { margin-bottom: 20px; font-size: 1.5em; }
-                    @media print {
-                        body { margin: 0; }
-                        img { page-break-before: always; }
-                    }
-                </style>
-            </head>
-            <body>
-                <h1>Guardian QR Code</h1>
-                ${this.qrSearchedGuardian ? `<div class="guardian-name">${this.qrSearchedGuardian.full_name} (${this.qrSearchedGuardian.phone})</div>` : ''}
-                <img src="data:image/svg+xml;base64,${this.qrCodeSvgBase64}" alt="Guardian QR Code">
-                <p>Scan this QR code for quick attendance.</p>
-            </body>
-            </html>
-        `;
+                <!DOCTYPE html>
+                <html>
+                <head>
+                    <title>Print Guardian QR Code</title>
+                    <style>
+                        body { text-align: center; font-family: sans-serif; }
+                        img { max-width: 100%; height: auto; display: block; margin: 20px auto; border: 1px solid #ccc; padding: 10px; }
+                        h1, h2 { color: #333; }
+                        .guardian-name { margin-bottom: 20px; font-size: 1.5em; }
+                        @media print {
+                            body { margin: 0; }
+                            img { page-break-before: always; }
+                        }
+                    </style>
+                </head>
+                <body>
+                    <h1>Guardian QR Code</h1>
+                    ${this.qrSearchedGuardian ? `<div class="guardian-name">${this.qrSearchedGuardian.full_name} (${this.qrSearchedGuardian.phone})</div>` : ''}
+                    <img src="data:image/svg+xml;base64,${this.qrCodeSvgBase64}" alt="Guardian QR Code">
+                    <p>Scan this QR code for quick attendance.</p>
+                </body>
+                </html>
+            `;
 
             printWindow.document.write(imageHtml);
             printWindow.document.close();
@@ -217,23 +256,7 @@ export default {
             }
             console.error("QR Scanner Init Error:", error);
             this.scanning = false;
-        },
-
-        startQrScan() {
-            this.scanning = true;
-            this.scannedCode = null;
-            this.qrScanError = null;
-            this.resetCheckInForm();
-            this.resetCheckOutForm();
-        },
-
-        stopQrScan() {
-            this.scanning = false;
-            this.scannedCode = null;
-            this.qrScanError = null;
-            this.isProcessing = false;
-            this.resetCheckInForm();
-            this.resetCheckOutForm();
+            this.showError(this.qrScanError);
         },
 
         async handleQrCheckInCheckOut() {
@@ -288,7 +311,6 @@ export default {
                 this.scanning = false;
             }
         },
-        // --- End QR Code Methods ---
 
         async searchChildrenByGuardianId(nationalId, type) {
             if (!nationalId.trim()) {
@@ -296,13 +318,18 @@ export default {
                 return;
             }
 
-            if (this.searchTimeout) {
-                clearTimeout(this.searchTimeout);
+            const formattedId = this.formatNationalId(nationalId);
+            if (formattedId !== nationalId) {
+                if (type === 'checkin') {
+                    this.checkInId = formattedId;
+                } else {
+                    this.checkOutId = formattedId;
+                }
             }
 
-            this.searchTimeout = setTimeout(async () => {
+            if (formattedId.length === 13) {
                 try {
-                    const response = await axios.get(`/api/v1/guardians/${nationalId}/children`);
+                    const response = await axios.get(`/api/v1/guardians/${encodeURIComponent(formattedId)}/children`);
 
                     if (type === 'checkin') {
                         this.checkInChildren = response.data.children.map(child => ({
@@ -322,12 +349,49 @@ export default {
                 } catch (error) {
                     this.hideChildrenDropdown(type);
                     if (error.response?.status === 404) {
-                        this.notify("Guardian not found", 'error');
+                        this.notify(`Guardian with National ID ${formattedId} not found`, 'error');
                     } else {
-                        this.notify("Error fetching children data", 'error');
+                        this.notify(error.response?.data?.message || 'Error fetching children data', 'error');
                     }
                 }
-            }, 500);
+            } else {
+                this.hideChildrenDropdown(type);
+            }
+        },
+
+
+        handleNationalIdInput(event, field) {
+            let value = event.target.value;
+            // Remove all non-alphanumeric characters
+            value = value.replace(/[^a-zA-Z0-9]/g, '');
+            // Insert hyphen after 2 characters if length > 2
+            if (value.length > 2) {
+                value = `${value.substring(0, 2)}-${value.substring(2)}`;
+            }
+            // Limit to 13 characters (2 letters + hyphen + 10 digits)
+            if (value.length > 13) {
+                value = value.substring(0, 13);
+            }
+
+            // Update the appropriate field
+            if (field === 'checkIn') {
+                this.checkInId = value;
+            } else if (field === 'checkOut') {
+                this.checkOutId = value;
+            } else if (field === 'qrSearch') {
+                this.qrSearchNationalId = value;
+            }
+
+            // Auto-search when reaching 13 characters
+            if (value.length === 13) {
+                if (field === 'checkIn') {
+                    this.searchChildrenByGuardianId(value, 'checkin');
+                } else if (field === 'checkOut') {
+                    this.searchChildrenByGuardianId(value, 'checkout');
+                } else if (field === 'qrSearch') {
+                    this.searchGuardianForQrCode(value);
+                }
+            }
         },
 
         async handleCheckIn() {
@@ -423,30 +487,67 @@ export default {
 
         async loadStatistics() {
             // Implementation goes here
-        },
-        //
-        // formatDuration(checkIn, checkOut) {
-        //     // Implementation goes here
-        // }
-
-        mounted() {
-            this.loadStatistics();
-            this.startQrScan(); // Automatically start scanning when the component mounts
-        },
-        beforeUnmount() {
-            // Ensure scanner is stopped when component is destroyed
-            this.stopQrScan();
         }
     },
+    mounted() {
+        this.loadStatistics();
+        // this.startQrScan();
+    },
+    beforeUnmount() {
+        this.stopQrScan();
+    }
 }
-
 </script>
 
 <template>
-    <div>
-        <div class="text-center my-4">
-            <img src="/images/ufic.png" alt="SM System Logo" style="max-height: 80px; margin-bottom: 20px;">
-            <h2 class="text-primary">UFIC Sunday School Attendance System</h2>
+    <div class="attendance-container">
+
+
+<!--        <div class="card mb-4">-->
+<!--            <div class="card-header bg-dark text-white">-->
+<!--                <h5 class="mb-0"><i class="mdi mdi-qrcode-scan me-2"></i>Scan Guardian QR Code</h5>-->
+<!--            </div>-->
+<!--            <div class="card-body text-center">-->
+<!--                <div v-if="scanning" class="qr-scanner-container mx-auto">-->
+<!--                    <qrcode-stream @detect="onScan" @init="onInitError" />-->
+<!--                    <p class="mt-2 text-muted">Awaiting QR code scan...</p>-->
+<!--                    <p v-if="qrScanError" class="text-danger mt-2">{{ qrScanError }}</p>-->
+<!--                    <button class="btn btn-warning mt-3" @click="stopQrScan" :disabled="isProcessing">-->
+<!--                        <i class="mdi mdi-cancel me-1"></i> Stop Scanning-->
+<!--                    </button>-->
+<!--                </div>-->
+<!--                <div v-else>-->
+<!--                    <p v-if="scannedCode" class="alert alert-success">QR Code Scanned: <strong>{{ scannedCode }}</strong></p>-->
+<!--                    <p v-else class="text-muted">QR scanner is currently inactive. Click 'Start QR Code Scan' to activate.</p>-->
+<!--                    <button class="btn btn-dark" @click="startQrScan" :disabled="isProcessing">-->
+<!--                        <i class="mdi mdi-play me-1"></i> Start QR Code Scan-->
+<!--                    </button>-->
+<!--                </div>-->
+<!--            </div>-->
+<!--        </div>-->
+
+
+        <!-- Error Modal -->
+        <div v-if="showErrorModal" class="modal-overlay">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Error</h5>
+                    <button type="button" class="close" @click="closeErrorModal">
+                        <span>&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <p>{{ errorMessage }}</p>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-primary" @click="closeErrorModal">OK</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="text-center my-3 my-md-4">
+            <img src="/images/ufic.png" alt="SM System Logo" class="logo-img">
+            <h2 class="text-primary system-title">UFIC Sunday School Attendance System</h2>
         </div>
 
         <div class="card mb-4">
@@ -456,11 +557,15 @@ export default {
             <div class="card-body text-center">
                 <div v-if="scanning" class="qr-scanner-container mx-auto">
                     <qrcode-stream @detect="onScan" @init="onInitError" />
-                    <p class="mt-2 text-muted">Awaiting QR code scan...</p>
-                    <p v-if="qrScanError" class="text-danger mt-2">{{ qrScanError }}</p>
-                    <button class="btn btn-warning mt-3" @click="stopQrScan" :disabled="isProcessing">
-                        <i class="mdi mdi-cancel me-1"></i> Stop Scanning
-                    </button>
+                    <div class="scanner-controls">
+                        <p class="mt-2 text-muted">Awaiting QR code scan...</p>
+                        <p v-if="qrScanError" class="text-danger mt-2">{{ qrScanError }}</p>
+                        <button class="btn btn-warning mt-3 stop-scan-button"
+                                @click="stopQrScan"
+                                :disabled="isProcessing">
+                            <i class="mdi mdi-cancel me-1"></i> Stop Scanning
+                        </button>
+                    </div>
                 </div>
                 <div v-else>
                     <p v-if="scannedCode" class="alert alert-success">QR Code Scanned: <strong>{{ scannedCode }}</strong></p>
@@ -471,9 +576,10 @@ export default {
                 </div>
             </div>
         </div>
-        <div class="row mb-4">
-            <div class="col-md-4">
-                <div class="card bg-primary text-white">
+
+        <div class="row mb-4 stats-row">
+            <div class="col-12 col-md-4 mb-3 mb-md-0">
+                <div class="card bg-primary text-white h-100">
                     <div class="card-body">
                         <div class="d-flex justify-content-between">
                             <div>
@@ -485,8 +591,8 @@ export default {
                     </div>
                 </div>
             </div>
-            <div class="col-md-4">
-                <div class="card bg-success text-white">
+            <div class="col-12 col-md-4 mb-3 mb-md-0">
+                <div class="card bg-success text-white h-100">
                     <div class="card-body">
                         <div class="d-flex justify-content-between">
                             <div>
@@ -498,8 +604,8 @@ export default {
                     </div>
                 </div>
             </div>
-            <div class="col-md-4">
-                <div class="card bg-info text-white">
+            <div class="col-12 col-md-4">
+                <div class="card bg-info text-white h-100">
                     <div class="card-body">
                         <div class="d-flex justify-content-between">
                             <div>
@@ -514,8 +620,8 @@ export default {
         </div>
 
         <div class="row mb-4">
-            <div class="col-md-6">
-                <div class="card">
+            <div class="col-12 col-lg-6 mb-4 mb-lg-0">
+                <div class="card h-100">
                     <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
                         <h5 class="mb-0"><i class="mdi mdi-login me-2"></i>Check In (National ID)</h5>
                         <small v-if="selectedCheckInChildren.length > 0" class="badge bg-white text-primary">
@@ -528,7 +634,8 @@ export default {
                             <input
                                 type="text"
                                 v-model="checkInId"
-                                @input="searchChildrenByGuardianId(checkInId, 'checkin')"
+                                @input="handleNationalIdInput($event, 'checkIn')"
+                                @change="searchChildrenByGuardianId(checkInId, 'checkin')"
                                 class="form-control"
                                 placeholder="Guardian National ID"
                                 :disabled="isProcessing"
@@ -543,7 +650,7 @@ export default {
                             </button>
                         </div>
 
-                        <div v-if="showCheckInChildren" class="border rounded p-2 mb-3 bg-light" style="z-index: 1000;">
+                        <div v-if="showCheckInChildren" class="border rounded p-2 mb-3 bg-light children-dropdown">
                             <div class="max-height-300 overflow-auto">
                                 <div v-if="checkInChildren.length === 0" class="text-center py-3 text-muted">
                                     <i class="mdi mdi-information-outline me-1"></i>
@@ -590,8 +697,8 @@ export default {
                 </div>
             </div>
 
-            <div class="col-md-6">
-                <div class="card">
+            <div class="col-12 col-lg-6">
+                <div class="card h-100">
                     <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
                         <h5 class="mb-0"><i class="mdi mdi-logout me-2"></i>Check Out (National ID)</h5>
                         <small v-if="selectedCheckOutChildren.length > 0" class="badge bg-white text-success">
@@ -604,7 +711,8 @@ export default {
                             <input
                                 type="text"
                                 v-model="checkOutId"
-                                @input="searchChildrenByGuardianId(checkOutId, 'checkout')"
+                                @input="handleNationalIdInput($event, 'checkOut')"
+                                @change="searchChildrenByGuardianId(checkOutId, 'checkout')"
                                 class="form-control"
                                 placeholder="Guardian National ID"
                                 :disabled="isProcessing"
@@ -619,7 +727,7 @@ export default {
                             </button>
                         </div>
 
-                        <div v-if="showCheckOutChildren" class="border rounded p-2 mb-3 bg-light" style="z-index: 1000;">
+                        <div v-if="showCheckOutChildren" class="border rounded p-2 mb-3 bg-light children-dropdown">
                             <div v-if="checkOutChildren.length === 0" class="text-center py-3 text-muted">
                                 <i class="mdi mdi-information-outline me-1"></i>
                                 No children currently present
@@ -671,10 +779,7 @@ export default {
                         <h5 class="mb-0"><i class="mdi mdi-rocket-launch me-2"></i>Quick Actions</h5>
                     </div>
                     <div class="card-body">
-                        <div class="d-flex justify-content-center gap-3">
-<!--                            <router-link to="/child/open/create" class="btn btn-primary btn-lg">-->
-<!--                                <i class="mdi mdi-baby-face-outline me-2"></i> Add New Child-->
-<!--                            </router-link>-->
+                        <div class="d-flex flex-wrap justify-content-center gap-3">
                             <router-link to="/guardian/open/create" class="btn btn-success btn-sm">
                                 <i class="mdi mdi-account-plus me-2"></i> Add New Guardian
                             </router-link>
@@ -684,82 +789,93 @@ export default {
             </div>
         </div>
 
-        <div>
-            <div class="card mb-4">
-                <div class="card-header bg-primary text-white">
-                    <h5 class="mb-0"><i class="mdi mdi-qrcode me-2"></i>Generate/View Guardian QR Code</h5>
-                </div>
-                <div class="card-body">
-                    <div class="input-group mb-3">
-                        <span class="input-group-text"><i class="mdi mdi-account-search"></i></span>
-                        <input
-                            type="text"
-                            v-model="qrSearchNationalId"
-                            @input="handleQrCodeSearchInput"
-                            class="form-control"
-                            placeholder="Search Guardian National ID"
-                            :disabled="isProcessing"
-                        >
-                        <button
-                            class="btn btn-outline-secondary"
-                            type="button"
-                            @click="clearQrCodeSection"
-                            :disabled="isProcessing"
-                        >
-                            <i class="mdi mdi-close"></i> Clear
-                        </button>
-                    </div>
-
-                    <div v-if="qrSearchError" class="alert alert-danger mt-2">{{ qrSearchError }}</div>
-
-                    <div v-if="qrSearchedGuardian" class="mb-3">
-                        <p class="mb-1"><strong>Guardian Found:</strong> {{ qrSearchedGuardian.full_name }}</p>
-                        <p class="text-muted small">Phone: {{ qrSearchedGuardian.phone }}</p>
-                        <button
-                            class="btn btn-primary w-100 mt-2"
-                            @click="generateAndDisplayQrCode"
-                            :disabled="isProcessing"
-                        >
-                            <i class="mdi mdi-qrcode-scan me-1"></i>
-                            {{ isProcessing ? 'Generating...' : 'Generate QR Code' }}
-                        </button>
-                    </div>
-
-                    <div v-if="showQrCodeDisplay && qrCodeSvgBase64" class="text-center mt-4 p-3 border rounded bg-light">
-                        <h4>QR Code for {{ qrSearchedGuardian ? qrSearchedGuardian.full_name : 'Guardian' }}</h4>
-                        <img
-                            :src="`data:image/svg+xml;base64,${qrCodeSvgBase64}`"
-                            alt="Guardian QR Code"
-                            style="width: 250px; height: 250px; border: 1px solid #eee; padding: 10px; background-color: #fff; display: block; margin: 0 auto;"
-                        >
-                        <button class="btn btn-info mt-3" @click="printDisplayedQrCode">
-                            <i class="mdi mdi-printer me-1"></i> Print QR Code
-                        </button>
-                    </div>
-
-                    <button
-                        class="btn btn-primary w-100 mt-6"
-                        @click="generateAllGuardianQrCodes"
+        <div class="card mb-4">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0"><i class="mdi mdi-qrcode me-2"></i>Generate/View Guardian QR Code</h5>
+            </div>
+            <div class="card-body">
+                <div class="input-group mb-3">
+                    <span class="input-group-text"><i class="mdi mdi-account-search"></i></span>
+                    <input
+                        type="text"
+                        v-model="qrSearchNationalId"
+                        @input="handleNationalIdInput($event, 'qrSearch')"
+                        @change="handleQrCodeSearchInput"
+                        class="form-control"
+                        placeholder="Search Guardian National ID"
                         :disabled="isProcessing"
                     >
-                        <i class="mdi mdi-qrcode-plus me-1"></i>
-                        {{ isProcessing ? 'Processing...' : 'Generate QR Codes for ALL Guardians' }}
+                    <button
+                        class="btn btn-outline-secondary"
+                        type="button"
+                        @click="clearQrCodeSection"
+                        :disabled="isProcessing"
+                    >
+                        <i class="mdi mdi-close"></i> Clear
                     </button>
-
-                    <p class="text-muted small mt-2">
-                        This will generate QR codes for all guardians in the system.
-                        May take some time if there are many guardians.
-                    </p>
                 </div>
 
+                <div v-if="qrSearchError" class="alert alert-danger mt-2">{{ qrSearchError }}</div>
+
+                <div v-if="qrSearchedGuardian" class="mb-3">
+                    <p class="mb-1"><strong>Guardian Found:</strong> {{ qrSearchedGuardian.full_name }}</p>
+                    <p class="text-muted small">Phone: {{ qrSearchedGuardian.phone }}</p>
+                    <button
+                        class="btn btn-primary w-100 mt-2"
+                        @click="generateAndDisplayQrCode"
+                        :disabled="isProcessing"
+                    >
+                        <i class="mdi mdi-qrcode-scan me-1"></i>
+                        {{ isProcessing ? 'Generating...' : 'Generate QR Code' }}
+                    </button>
+                </div>
+
+                <div v-if="showQrCodeDisplay && qrCodeSvgBase64" class="text-center mt-4 p-3 border rounded bg-light qr-display-container">
+                    <h4>QR Code for {{ qrSearchedGuardian ? qrSearchedGuardian.full_name : 'Guardian' }}</h4>
+                    <img
+                        :src="`data:image/svg+xml;base64,${qrCodeSvgBase64}`"
+                        alt="Guardian QR Code"
+                        class="qr-code-image"
+                    >
+                    <button class="btn btn-info mt-3" @click="printDisplayedQrCode">
+                        <i class="mdi mdi-printer me-1"></i> Print QR Code
+                    </button>
+                </div>
+
+                <button
+                    class="btn btn-primary w-100 mt-3"
+                    @click="generateAllGuardianQrCodes"
+                    :disabled="isProcessing"
+                >
+                    <i class="mdi mdi-qrcode-plus me-1"></i>
+                    {{ isProcessing ? 'Processing...' : 'Generate QR Codes for ALL Guardians' }}
+                </button>
+
+                <p class="text-muted small mt-2">
+                    This will generate QR codes for all guardians in the system.
+                    May take some time if there are many guardians.
+                </p>
             </div>
         </div>
-
     </div>
 </template>
 
 <style scoped>
-/* Your existing styles */
+.attendance-container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 15px;
+}
+
+.logo-img {
+    max-height: 60px;
+    margin-bottom: 15px;
+}
+
+.system-title {
+    font-size: 1.5rem;
+}
+
 .max-height-300 {
     max-height: 300px;
     overflow-y: auto;
@@ -776,15 +892,15 @@ export default {
     cursor: pointer;
 }
 
-/* --- Styles for QR scanner size and centering --- */
 .qr-scanner-container {
     width: 100%;
-    max-width: 400px; /* Adjust this value to make the camera smaller/larger */
-    height: 300px; /* Adjust this value to control camera height */
+    max-width: 400px;
+    height: 250px;
     overflow: hidden;
     position: relative;
     border: 1px solid #ddd;
     border-radius: 8px;
+    margin: 0 auto;
 }
 
 .qr-scanner-container >>> video {
@@ -793,5 +909,106 @@ export default {
     object-fit: cover;
     display: block;
     border-radius: 8px;
+}
+
+.qr-code-image {
+    width: 200px;
+    height: 200px;
+    border: 1px solid #eee;
+    padding: 10px;
+    background-color: #fff;
+    display: block;
+    margin: 0 auto;
+}
+
+.modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(0, 0, 0, 0.5);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 1050;
+}
+
+.modal-content {
+    background-color: white;
+    padding: 20px;
+    border-radius: 5px;
+    max-width: 500px;
+    width: 90%;
+}
+
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+}
+
+.modal-footer {
+    margin-top: 15px;
+    text-align: right;
+}
+
+.close {
+    background: none;
+    border: none;
+    font-size: 1.5rem;
+    cursor: pointer;
+}
+
+.children-dropdown {
+    position: relative;
+    z-index: 1000;
+}
+
+@media (max-width: 767.98px) {
+    .system-title {
+        font-size: 1.3rem;
+    }
+
+    .stats-row {
+        margin-left: -5px;
+        margin-right: -5px;
+    }
+
+    .stats-row > div {
+        padding-left: 5px;
+        padding-right: 5px;
+    }
+
+    .qr-scanner-container {
+        height: 200px;
+    }
+
+    .qr-code-image {
+        width: 150px;
+        height: 150px;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .logo-img {
+        max-height: 50px;
+    }
+
+    .system-title {
+        font-size: 1.1rem;
+    }
+
+    .card-header h5 {
+        font-size: 1rem;
+    }
+
+    .qr-scanner-container button {
+        position: relative;
+        z-index: 1000;
+        background-color: #ffc107 !important; /* Force yellow color */
+        border: 2px solid red !important; /* Add red border for visibility */
+    }
 }
 </style>

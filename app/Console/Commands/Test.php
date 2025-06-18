@@ -9,7 +9,7 @@ use Illuminate\Http\Request;
 
 class Test extends Command
 {
-    protected $signature = 'run:attendance {--size=30 : The pagination size}';
+    protected $signature = 'run:attendance';
     protected $description = 'Process attendance data';
 
     public function handle()
@@ -30,6 +30,8 @@ class Test extends Command
         // Get filtered attendance
         $list = Attendance::filter($filter)
             ->paginate($size);
+
+//        dd($list);
 
         // Display results in console
         $this->table(
