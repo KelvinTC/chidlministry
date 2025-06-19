@@ -16,6 +16,7 @@ return new class extends Migration
             $table->string('phone');
             $table->string('email')->nullable();
             $table->text('address')->nullable();
+            $table->string('relationship')->nullable();
             $table->timestamps();
             $table->softDeletes();
         });

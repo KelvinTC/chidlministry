@@ -23,6 +23,8 @@ export default {
             searchTimeout: null,
             showErrorModal: false,
             errorMessage: '',
+            checkInStatus: null,
+            checkOutStatus: null,
 
             // QR Code Data Properties
             scannedCode: null,
@@ -51,6 +53,14 @@ export default {
                 console.error('Notification error:', e);
                 this.showError(message);
             }
+        },
+
+        statusIcon(type) {
+            return {
+                'success': 'mdi mdi-check-circle',
+                'error': 'mdi mdi-alert-circle',
+                'info': 'mdi mdi-information'
+            }[type] || '';
         },
 
         startQrScan() {
@@ -107,51 +117,32 @@ export default {
         },
 
         async searchGuardianForQrCode(nationalId) {
+            // Clear previous state
             this.qrSearchedGuardian = null;
             this.qrCodeSvgBase64 = null;
             this.showQrCodeDisplay = false;
-            this.qrSearchError = null;
 
-            const formattedId = this.formatNationalId(nationalId.trim());
-            if (formattedId !== nationalId) {
-                this.qrSearchNationalId = formattedId;
-            }
+            try {
+                const response = await axios.get(`/api/v1/guardians/${encodeURIComponent(nationalId)}/children`);
 
-            // Only proceed if we have exactly 13 characters (including hyphen)
-            if (formattedId.length === 13) {
-                try {
-                    const response = await axios.get(`/api/v1/guardians/${encodeURIComponent(formattedId)}/children`);
+                if (response.data?.guardian) {
+                    this.qrSearchedGuardian = response.data.guardian;
+                    this.notify(`Guardian found: ${response.data.guardian.full_name}`);
 
-                    if (response.data?.guardian) {
-                        this.qrSearchedGuardian = response.data.guardian;
-                        this.qrSearchError = null;
-                        this.notify(`Guardian found: ${response.data.guardian.full_name}`, 'success');
-
-                        // Additional check for children
-                        if (response.data.children && response.data.children.length > 1) {
-                            this.notify(`Found ${response.data.children.length} registered children`, 'info');
-                        } else {
-                            this.notify('No children registered for this guardian', 'info');
-                        }
-                        if (response.data.children && response.data.children.length == 1) {
-                            this.notify(`Found ${response.data.children.length} registered child`, 'info');
-                        } else {
-                            this.notify('No children registered for this guardian', 'info');
-                        }
+                    const children = response.data.children || [];
+                    if (children.length > 0) {
+                        this.notify(`Found ${children.length} registered children`, 'info');
                     } else {
-                        throw new Error('Guardian data not found in response');
+                        this.notify('No children registered for this guardian', 'info');
                     }
-                } catch (error) {
-                    console.error("API call failed:", error);
-                    this.qrSearchedGuardian = null;
-
-                    if (error.response?.status === 404) {
-                        this.qrSearchError = `Guardian with National ID ${formattedId} not found`;
-                        this.notify(this.qrSearchError, 'error');
-                    } else {
-                        this.qrSearchError = error.response?.data?.message || error.message || 'Error searching for guardian';
-                        this.notify(this.qrSearchError, 'error');
-                    }
+                } else {
+                    throw new Error('Guardian not found');
+                }
+            } catch (error) {
+                if (error.response?.status === 404) {
+                    this.showError(`Guardian with National ID ${nationalId} not found`);
+                } else {
+                    this.showError(error.response?.data?.message || error.message || 'Error searching for guardian');
                 }
             }
         },
@@ -322,61 +313,60 @@ export default {
         },
 
         async searchChildrenByGuardianId(nationalId, type) {
-            if (!nationalId.trim()) {
-                this.hideChildrenDropdown(type);
-                return;
-            }
-
-            const formattedId = this.formatNationalId(nationalId);
-            if (formattedId !== nationalId) {
-                if (type === 'checkin') {
-                    this.checkInId = formattedId;
-                } else {
-                    this.checkOutId = formattedId;
-                }
-            }
-
-            // Only proceed if we have exactly 13 characters (including hyphen)
-            if (formattedId.length === 13) {
-                try {
-                    const response = await axios.get(`/api/v1/guardians/${encodeURIComponent(formattedId)}/children`);
-
-                    if (response.data.children && response.data.children.length > 0) {
-                        if (type === 'checkin') {
-                            this.checkInChildren = response.data.children.map(child => ({
-                                ...child,
-                                is_present: child.current_status === 'present'
-                            }));
-                            this.showCheckInChildren = true;
-                            this.notify(`Found ${response.data.children.length} children for guardian`, 'success');
-                        } else {
-                            this.checkOutChildren = response.data.children
-                                .filter(child => child.current_status === 'present')
-                                .map(child => ({
-                                    ...child,
-                                    is_present: true
-                                }));
-                            this.showCheckOutChildren = this.checkOutChildren.length > 0;
-                            if (this.checkOutChildren.length > 0) {
-                                this.notify(`Found ${this.checkOutChildren.length} children present for checkout`, 'success');
-                            } else {
-                                this.notify('No children currently present for checkout', 'info');
-                            }
-                        }
-                    } else {
-                        this.hideChildrenDropdown(type);
-                        this.notify(`Guardian found but no children registered`, 'info');
-                    }
-                } catch (error) {
-                    this.hideChildrenDropdown(type);
-                    if (error.response?.status === 404) {
-                        this.notify(`Guardian with National ID ${formattedId} not found`, 'error');
-                    } else {
-                        this.notify(error.response?.data?.message || 'Error fetching children data', 'error');
-                    }
-                }
+            if (type === 'checkin') {
+                this.checkInStatus = null;
+                this.showCheckInChildren = false;
             } else {
-                this.hideChildrenDropdown(type);
+                this.checkOutStatus = null;
+                this.showCheckOutChildren = false;
+            }
+
+            try {
+                const response = await axios.get(`/api/v1/guardians/${encodeURIComponent(nationalId)}/children`);
+
+                if (response.data.children && response.data.children.length > 0) {
+                    if (type === 'checkin') {
+                        this.checkInChildren = response.data.children.map(child => ({
+                            ...child,
+                            is_present: child.current_status === 'present'
+                        }));
+                        this.showCheckInChildren = true;
+                    } else {
+                        this.checkOutChildren = response.data.children
+                            .filter(child => child.current_status === 'present')
+                            .map(child => ({
+                                ...child,
+                                is_present: true
+                            }));
+                        this.showCheckOutChildren = this.checkOutChildren.length > 0;
+                    }
+                } else {
+                    if (type === 'checkin') {
+                        this.showCheckInChildren = true;
+                        this.checkInChildren = [];
+                    } else {
+                        this.showCheckOutChildren = true;
+                        this.checkOutChildren = [];
+                    }
+                }
+            } catch (error) {
+                if (type === 'checkin') {
+                    this.checkInStatus = {
+                        type: 'error',
+                        message: error.response?.status === 404
+                            ? `Guardian with National ID ${nationalId} not found`
+                            : 'Error fetching children data'
+                    };
+                    this.hideChildrenDropdown('checkin');
+                } else {
+                    this.checkOutStatus = {
+                        type: 'error',
+                        message: error.response?.status === 404
+                            ? `Guardian with National ID ${nationalId} not found`
+                            : 'Error fetching children data'
+                    };
+                    this.hideChildrenDropdown('checkout');
+                }
             }
         },
 
@@ -398,28 +388,27 @@ export default {
             // Update the appropriate field
             if (field === 'checkIn') {
                 this.checkInId = value;
+                if (value.length === 13) {
+                    this.searchChildrenByGuardianId(value, 'checkin');
+                } else {
+                    this.hideChildrenDropdown('checkin');
+                }
             } else if (field === 'checkOut') {
                 this.checkOutId = value;
-            } else if (field === 'qrSearch') {
-                this.qrSearchNationalId = value;
-            }
-
-            // Auto-search when reaching 13 characters
-            clearTimeout(this.searchTimeout);
-            if (value.length === 13) {
-                if (field === 'checkIn') {
-                    this.searchChildrenByGuardianId(value, 'checkin');
-                } else if (field === 'checkOut') {
+                if (value.length === 13) {
                     this.searchChildrenByGuardianId(value, 'checkout');
-                } else if (field === 'qrSearch') {
-                    this.searchGuardianForQrCode(value);
+                } else {
+                    this.hideChildrenDropdown('checkout');
                 }
             }
         },
 
         async handleCheckIn() {
             if (this.selectedCheckInChildren.length === 0) {
-                this.notify("Please select at least one child", 'warning');
+                this.checkInStatus = {
+                    type: 'error',
+                    message: 'Please select at least one child'
+                };
                 return;
             }
 
@@ -429,12 +418,19 @@ export default {
                     guardian_national_id: this.checkInId,
                     child_ids: this.selectedCheckInChildren.map(c => c.id)
                 });
-                this.notify('✅ Checked in successfully!');
+
+                this.checkInStatus = {
+                    type: 'success',
+                    message: 'Checked in successfully!'
+                };
                 this.totalCheckIns += this.selectedCheckInChildren.length;
                 this.resetCheckInForm();
                 await this.refreshData();
             } catch (error) {
-                this.notify(error.response?.data?.message || 'Check-in failed', 'error');
+                this.checkInStatus = {
+                    type: 'error',
+                    message: error.response?.data?.message || 'Check-in failed'
+                };
             } finally {
                 this.isProcessing = false;
             }
@@ -442,7 +438,10 @@ export default {
 
         async handleCheckOut() {
             if (this.selectedCheckOutChildren.length === 0) {
-                this.notify("Please select at least one child", 'warning');
+                this.checkOutStatus = {
+                    type: 'error',
+                    message: 'Please select at least one child'
+                };
                 return;
             }
 
@@ -452,11 +451,18 @@ export default {
                     guardian_national_id: this.checkOutId,
                     child_ids: this.selectedCheckOutChildren.map(c => c.id)
                 });
-                this.notify('✅ Checked out successfully!');
+
+                this.checkOutStatus = {
+                    type: 'success',
+                    message: 'Checked out successfully!'
+                };
                 this.resetCheckOutForm();
                 this.refreshData();
             } catch (error) {
-                this.notify(error.response?.data?.message || 'Check-out failed', 'error');
+                this.checkOutStatus = {
+                    type: 'error',
+                    message: error.response?.data?.message || 'Check-out failed'
+                };
             } finally {
                 this.isProcessing = false;
             }
@@ -497,11 +503,13 @@ export default {
         resetCheckInForm() {
             this.checkInId = '';
             this.hideChildrenDropdown('checkin');
+            this.checkInStatus = null;
         },
 
         resetCheckOutForm() {
             this.checkOutId = '';
             this.hideChildrenDropdown('checkout');
+            this.checkOutStatus = null;
         },
 
         async refreshData() {
@@ -524,41 +532,12 @@ export default {
 
 <template>
     <div class="attendance-container">
-
-
-<!--        <div class="card mb-4">-->
-<!--            <div class="card-header bg-dark text-white">-->
-<!--                <h5 class="mb-0"><i class="mdi mdi-qrcode-scan me-2"></i>Scan Guardian QR Code</h5>-->
-<!--            </div>-->
-<!--            <div class="card-body text-center">-->
-<!--                <div v-if="scanning" class="qr-scanner-container mx-auto">-->
-<!--                    <qrcode-stream @detect="onScan" @init="onInitError" />-->
-<!--                    <p class="mt-2 text-muted">Awaiting QR code scan...</p>-->
-<!--                    <p v-if="qrScanError" class="text-danger mt-2">{{ qrScanError }}</p>-->
-<!--                    <button class="btn btn-warning mt-3" @click="stopQrScan" :disabled="isProcessing">-->
-<!--                        <i class="mdi mdi-cancel me-1"></i> Stop Scanning-->
-<!--                    </button>-->
-<!--                </div>-->
-<!--                <div v-else>-->
-<!--                    <p v-if="scannedCode" class="alert alert-success">QR Code Scanned: <strong>{{ scannedCode }}</strong></p>-->
-<!--                    <p v-else class="text-muted">QR scanner is currently inactive. Click 'Start QR Code Scan' to activate.</p>-->
-<!--                    <button class="btn btn-dark" @click="startQrScan" :disabled="isProcessing">-->
-<!--                        <i class="mdi mdi-play me-1"></i> Start QR Code Scan-->
-<!--                    </button>-->
-<!--                </div>-->
-<!--            </div>-->
-<!--        </div>-->
-
-
         <!-- Error Modal -->
         <div v-if="showErrorModal" class="modal-overlay">
             <div class="modal-content">
-<!--                <div class="modal-header">-->
-<!--                    <h5 class="modal-title">Response</h5>-->
-                    <button type="button" class="close" @click="closeErrorModal">
-                        <span>&times;</span>
-                    </button>
-<!--                </div>-->
+                <button type="button" class="close" @click="closeErrorModal">
+                    <span>&times;</span>
+                </button>
                 <div class="modal-body">
                     <p>{{ errorMessage }}</p>
                 </div>
@@ -573,6 +552,7 @@ export default {
             <h2 class="text-primary system-title">UFIC Sunday School Attendance System</h2>
         </div>
 
+        <!-- QR Scanner Section -->
         <div class="card mb-4">
             <div class="card-header bg-dark text-white">
                 <h5 class="mb-0"><i class="mdi mdi-qrcode-scan me-2"></i>Scan Guardian QR Code</h5>
@@ -600,6 +580,7 @@ export default {
             </div>
         </div>
 
+        <!-- Stats Row -->
         <div class="row mb-4 stats-row">
             <div class="col-12 col-md-4 mb-3 mb-md-0">
                 <div class="card bg-primary text-white h-100">
@@ -642,7 +623,9 @@ export default {
             </div>
         </div>
 
+        <!-- Check-in and Check-out Side by Side -->
         <div class="row mb-4">
+            <!-- Check-in Column -->
             <div class="col-12 col-lg-6 mb-4 mb-lg-0">
                 <div class="card h-100">
                     <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
@@ -658,7 +641,6 @@ export default {
                                 type="text"
                                 v-model="checkInId"
                                 @input="handleNationalIdInput($event, 'checkIn')"
-                                @change="searchChildrenByGuardianId(checkInId, 'checkin')"
                                 class="form-control"
                                 placeholder="Guardian National ID"
                                 :disabled="isProcessing"
@@ -671,6 +653,10 @@ export default {
                             >
                                 <i class="mdi mdi-close"></i>
                             </button>
+                        </div>
+
+                        <div v-if="checkInStatus" class="status-message" :class="checkInStatus.type">
+                            <i :class="statusIcon(checkInStatus.type)"></i> {{ checkInStatus.message }}
                         </div>
 
                         <div v-if="showCheckInChildren" class="border rounded p-2 mb-3 bg-light children-dropdown">
@@ -700,8 +686,8 @@ export default {
                                         <div class="small">
                                             <span class="me-2">Age: {{ child.age }}</span>
                                             <span :class="`badge ${child.current_status === 'present' ? 'bg-warning' : 'bg-success'}`">
-                                                {{ child.current_status === 'present' ? 'Present' : 'Available' }}
-                                            </span>
+                        {{ child.current_status === 'present' ? 'Present' : 'Available' }}
+                      </span>
                                         </div>
                                     </div>
                                 </div>
@@ -720,6 +706,7 @@ export default {
                 </div>
             </div>
 
+            <!-- Check-out Column -->
             <div class="col-12 col-lg-6">
                 <div class="card h-100">
                     <div class="card-header bg-success text-white d-flex justify-content-between align-items-center">
@@ -735,7 +722,6 @@ export default {
                                 type="text"
                                 v-model="checkOutId"
                                 @input="handleNationalIdInput($event, 'checkOut')"
-                                @change="searchChildrenByGuardianId(checkOutId, 'checkout')"
                                 class="form-control"
                                 placeholder="Guardian National ID"
                                 :disabled="isProcessing"
@@ -748,6 +734,10 @@ export default {
                             >
                                 <i class="mdi mdi-close"></i>
                             </button>
+                        </div>
+
+                        <div v-if="checkOutStatus" class="status-message" :class="checkOutStatus.type">
+                            <i :class="statusIcon(checkOutStatus.type)"></i> {{ checkOutStatus.message }}
                         </div>
 
                         <div v-if="showCheckOutChildren" class="border rounded p-2 mb-3 bg-light children-dropdown">
@@ -795,6 +785,7 @@ export default {
             </div>
         </div>
 
+        <!-- Quick Actions -->
         <div class="row mb-4">
             <div class="col-12">
                 <div class="card">
@@ -812,6 +803,7 @@ export default {
             </div>
         </div>
 
+        <!-- QR Code Generation -->
         <div class="card mb-4">
             <div class="card-header bg-primary text-white">
                 <h5 class="mb-0"><i class="mdi mdi-qrcode me-2"></i>Generate/View Guardian QR Code</h5>
@@ -837,8 +829,6 @@ export default {
                         <i class="mdi mdi-close"></i> Clear
                     </button>
                 </div>
-
-                <div v-if="qrSearchError" class="alert alert-danger mt-2">{{ qrSearchError }}</div>
 
                 <div v-if="qrSearchedGuardian" class="mb-3">
                     <p class="mb-1"><strong>Guardian Found:</strong> {{ qrSearchedGuardian.full_name }}</p>
@@ -882,6 +872,7 @@ export default {
         </div>
     </div>
 </template>
+
 
 <style scoped>
 .attendance-container {
@@ -1033,5 +1024,31 @@ export default {
         background-color: #ffc107 !important; /* Force yellow color */
         border: 2px solid red !important; /* Add red border for visibility */
     }
+
+    .alert {
+        padding: 0.75rem 1.25rem;
+        margin-bottom: 1rem;
+        border: 1px solid transparent;
+        border-radius: 0.25rem;
+        transition: opacity 0.5s ease;
+    }
+
+    .alert-success {
+        color: #155724;
+        background-color: #d4edda;
+        border-color: #c3e6cb;
+    }
+
+    .alert-danger {
+        color: #721c24;
+        background-color: #f8d7da;
+        border-color: #f5c6cb;
+    }
+
+    .fade-out {
+        opacity: 0;
+    }
+
+
 }
 </style>

@@ -110,7 +110,7 @@ class DatabaseSeeder extends Seeder
         // Create Children with Classes
         $children = Child::factory(20)->create([
             'class_id' => fn() => $classes->random()->id,
-            'status' => 'active'
+//            'status' => 'active'
         ]);
 
         // Assign Guardians to Children
@@ -190,10 +190,12 @@ class DatabaseSeeder extends Seeder
 
         // Create guardian users
         $guardians->take(5)->each(function ($guardian) {
+            $email = $guardian->email ?? $this->generateGuardianEmail($guardian);
             User::create([
                 'name' => $guardian->first_name,
                 'last_name' => $guardian->last_name,
-                'email' => $guardian->email ?? $this->faker->unique()->safeEmail,
+//                'email' => $email,
+                'email' => $email,
                 'phone' => $guardian->phone,
                 'password' => Hash::make('password'),
                 'two_factor' => 'disabled',
@@ -202,6 +204,28 @@ class DatabaseSeeder extends Seeder
                 'password_last_changed' => now()
             ])->assignRole('guardian');
         });
+    }
+    // Email generation method
+    protected function generateGuardianEmail($guardian)
+    {
+        $faker = \Faker\Factory::create();
+
+        // Create base email from name
+        $baseEmail = strtolower(
+            $guardian->first_name[0] .
+            preg_replace('/[^a-z]/i', '', $guardian->last_name)
+        );
+
+        // Check if email exists and make unique if needed
+        $email = "{$baseEmail}@school.edu";
+        $counter = 1;
+
+        while (User::where('email', $email)->exists()) {
+            $email = "{$baseEmail}{$counter}@school.edu";
+            $counter++;
+        }
+
+        return $email;
     }
 
     protected function randomRelationship(): string

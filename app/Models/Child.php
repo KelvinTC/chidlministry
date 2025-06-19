@@ -14,7 +14,7 @@ class Child extends Model
         'last_name',
         'date_of_birth',
         'class_id',
-        'status'
+//        'status'
     ];
 
     protected $casts = [

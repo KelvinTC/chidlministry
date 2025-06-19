@@ -14,8 +14,8 @@ return new class extends Migration
             $table->string('last_name');
             $table->date('date_of_birth');
             $table->foreignId('class_id')->constrained('classes');
-            $table->string('photo')->nullable();
-            $table->enum('status', ['active', 'inactive', 'present', 'checked_out'])->default('active');
+//            $table->string('photo')->nullable();
+//            $table->enum('status', ['active', 'inactive', 'present', 'checked_out'])->default('active');
             $table->timestamps();
             $table->softDeletes();
         });

@@ -123,6 +123,7 @@
             transform: translateX(30px);
         }
 
+
         /* Responsive adjustments */
         @media (max-width: 992px) {
             .leftside-menu {
@@ -140,6 +141,51 @@
 
             .side-nav-title {
                 display: none;
+            }
+        }
+
+        /* Mobile menu styles */
+        .mobile-menu {
+            background: white;
+            position: fixed;
+            top: 70px;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 1000;
+            overflow-y: auto;
+            box-shadow: 0 5px 10px rgba(0,0,0,0.1);
+            display: none;
+        }
+
+        .mobile-menu.show {
+            display: block;
+        }
+
+        .mobile-menu .nav-item {
+            border-bottom: 1px solid #eee;
+        }
+
+        .mobile-menu .nav-link {
+            padding: 15px 20px;
+            color: #333;
+            display: flex;
+            align-items: center;
+        }
+
+        .mobile-menu .nav-link i {
+            width: 24px;
+            text-align: center;
+        }
+
+        /* Hide desktop sidebar on mobile */
+        @media (max-width: 768px) {
+            .leftside-menu {
+                display: none;
+            }
+
+            .content-page {
+                margin-left: 0 !important;
             }
         }
     </style>
@@ -173,7 +219,7 @@
                 <div class="font-weight-bolder fs-4 text-primary">{{ config('app.name') }}</div>
 
                 <!-- Mobile menu toggle -->
-                <button class="navbar-toggle" data-bs-toggle="collapse" data-bs-target="#topnav-menu-content">
+                <button class="navbar-toggle d-lg-none" data-bs-toggle="collapse" data-bs-target="#topnav-menu-content" aria-expanded="false" aria-controls="topnav-menu-content">
                     <div class="lines">
                         <span></span>
                         <span></span>
@@ -266,7 +312,7 @@
                 </li>
 
                 <li class="side-nav-item">
-                    <router-link to="/guardians" class="side-nav-link" active-class="router-link-exact-active">
+                    <router-link to="/guardian" class="side-nav-link" active-class="router-link-exact-active">
                         <i class="fas fa-user-shield"></i>
                         <span>Guardians</span>
                     </router-link>

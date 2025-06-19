@@ -157,8 +157,10 @@ Route::middleware('auth')->group(function (){
             Route::prefix('guardian')->group(function () {
                 Route::get('/' ,  [GuardianController::class , 'index']);
                 Route::post('/create', [GuardianController::class, 'store']);
-                Route::post('/{guardian}/update', [GuardianController::class, 'update']);
-                Route::get('/{guardian}/view', [GuardianController::class, 'view']);
+                Route::get('/{model}/view' ,  [GuardianController::class , 'view']);
+                Route::post('/{model}/update' ,  [GuardianController::class , 'update']);
+//                Route::post('/{guardian}/update', [GuardianController::class, 'update']);
+//                Route::get('/{guardian}/view', [GuardianController::class, 'view']);
             });
 
             Route::prefix('images')->group(function (){

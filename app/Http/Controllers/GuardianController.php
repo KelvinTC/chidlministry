@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use SimpleSoftwareIO\QrCode\Facades\QrCode;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class GuardianController extends Controller
 {
@@ -35,11 +36,18 @@ class GuardianController extends Controller
 
     public function index(GuardianFilter $filter)
     {
-        $list = Guardian::filter($filter, [])->paginate(request()->get('size') ?: 30);
+        $list = Guardian::filter($filter, [
+        ])->paginate(
+            request()->get('size')
+                ? request()->get('size')
+                : 30
+        );
 
-        // ✅ Return raw pagination (the Vue component expects this)
-        return response()->json($list);
+        return api()
+            ->data('guardian' , $list)
+            ->build();
     }
+
 
     /**
      * @param Request $request
@@ -73,6 +81,10 @@ class GuardianController extends Controller
 
     public function store(Request $request)
     {
+
+        $validClasses = ['ECD', 'Grade 1', 'Grade 2', 'Grade 3', 'Grade 4',
+            'Grade 5', 'Grade 6', 'Grade 7', 'Form 1', 'Form 2'];
+
         $validated = $request->validate([
             'first_name' => 'required|string',
             'last_name' => 'required|string',
@@ -86,7 +98,12 @@ class GuardianController extends Controller
             'children.*.first_name' => 'required|string',
             'children.*.last_name' => 'required|string',
             'children.*.date_of_birth' => 'nullable|date',
-            'children.*.class_id' => 'nullable|exists:classes,id',
+//            'children.*.class_id' => 'nullable|exists:classes,id',
+            'children.*.class_id' => [
+                'required',
+                'string',
+                Rule::in($validClasses)
+            ],
 //            'children.*.relationship' => 'required|string',  // <-- Added
 //            'children.*.status' => 'nullable|string',
         ]);

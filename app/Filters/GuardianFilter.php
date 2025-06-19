@@ -13,8 +13,13 @@ class GuardianFilter extends ModelFilter
 
     protected $equal = [
         'id',
-        'status',
-        'national_id'
+//        'status',
+        'national_id',
+        'first_name',
+        'last_name',
+        'phone',
+         'email',
+        'address'
     ];
 
     protected $dates = [
