@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="utf-8"/>
-    <title>{{ config('app.name') }}</title>
+{{--    <title>{{ config('app.name') }}</title>--}}
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta content="UFIC Sunday School Attendance System" name="author"/>
     <meta name="csrf-token" content="{{ csrf_token() }}">
@@ -216,7 +216,7 @@
                     <i class="fas fa-bars"></i>
                 </button>
 
-                <div class="font-weight-bolder fs-4 text-primary">{{ config('app.name') }}</div>
+{{--                <div class="font-weight-bolder fs-4 text-primary">{{ config('app.name') }}</div>--}}
 
                 <!-- Mobile menu toggle -->
                 <button class="navbar-toggle d-lg-none" data-bs-toggle="collapse" data-bs-target="#topnav-menu-content" aria-expanded="false" aria-controls="topnav-menu-content">
@@ -365,7 +365,7 @@
             <div class="container-fluid">
                 <div class="row">
                     <div class="col-md-6">
-                        {{ now()->format('Y') }} © {{ config('app.name') }} - KCTechSolutions Ltd
+                        KCTechSolutions Ltd
                     </div>
                     <div class="col-md-6 text-end">
                         <span class="text-muted">v1.0.0</span>

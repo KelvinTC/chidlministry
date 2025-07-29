@@ -25,4 +25,15 @@ export default defineConfig({
             vue: 'vue/dist/vue.esm-bundler.js',
         },
     },
+    build: {
+        chunkSizeWarningLimit: 1000, // optional: increases limit to suppress warning
+        rollupOptions: {
+            output: {
+                manualChunks: {
+                    vue: ['vue'],
+                    vendor: ['axios', 'vue-router'], // split common dependencies
+                },
+            },
+        },
+    },
 });
